@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="7.5" height="50.7125" viewBox="0 0 7.5 50.7125">
+  <rect width="7.5" height="50.7125" rx=".9" fill="#000000"/>
+  <rect x="1.15" y=".84" width="5.2" height="49.0325" rx=".6" fill="#2a2a2a" opacity=".54"/>
+  <defs>
+    <linearGradient id="grip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3D3B3B"/>
+      <stop offset="1" stop-color="#2D2C2C"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(.75 26.2275)">
+    <rect width="6" height="6.72" fill="url(#grip)"/>
+    <path d="M0 .3H6" stroke="#797979" stroke-width=".6"/>
+    <path d="M0 1.83H6M0 3.36H6M0 4.89H6M0 6.42H6" stroke="#5E5E5E" stroke-width=".6"/>
+  </g>
+</svg>

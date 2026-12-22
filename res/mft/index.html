@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MFT · Twister</title>
+<style>
+    * { box-sizing: border-box }
+    body {
+        --gap: max(3px, .9vmin);
+        --value: max(17px, min(4.95vw, 5.25dvh));
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
+                 max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+        display: flex;
+        flex-direction: column;
+        gap: var(--gap);
+        background: #08090b;
+        color: white;
+        font: 550 max(12px, min(3.44vw, 3.3dvh))/1.12 system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+    }
+    .caps { text-transform: uppercase }
+    header[hidden] { display: none }
+    header { display: flex; align-items: center; gap: 1.6vmin; padding: 0 1vmin; height: max(30px, 6dvh) }
+    strong, output { font-size: var(--value); font-weight: 720; letter-spacing: -.04em }
+    aside { margin-left: auto; display: flex; gap: 3vmin }
+    main {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template: repeat(4, 1fr) / repeat(4, 1fr);
+        gap: var(--gap);
+    }
+    article {
+        min-width: 0;
+        min-height: 0;
+        background: #1c1e22;
+        border-radius: 1vmin;
+        display: flex;
+        flex-direction: column;
+        justify-content: safe center;
+        text-align: center;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        gap: .8vmin;
+    }
+    .strip { position: relative; padding-bottom: max(4px, 1.25vmin) }
+    .strip::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 33.3333%;
+        width: 33.3333%;
+        height: max(4px, 1.25vmin);
+        border-radius: .5vmin .5vmin 0 0;
+        background: var(--strip);
+    }
+    article:empty { background: #111317 }
+    article > * { flex: none }
+    .module { color: #e1e3e7 }
+    b { font-weight: 650 }
+    output, footer { line-height: 1.1 }
+    footer { color: #f3f4f6; min-height: 1.1em }
+    em, p { color: #ffce85; font-style: normal }
+    p { grid-area: 1 / 1 / -1 / -1; margin: auto; font-size: var(--value) }
+    .light { background: #e4e6ea; color: #141518 }
+    .light article { background: white }
+    .light article:empty { background: #d6d9df }
+    .light .module, .light footer { color: #353940 }
+    .light em, .light p { color: #893600 }
+    @media (min-aspect-ratio: 6/5) {
+        .module:not(:last-child)::after { content: " · " }
+    }
+    @media (max-aspect-ratio: 6/5) {
+        .module { display: block }
+        article { gap: 1.8vmin }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+        body { font-size: max(11px, 3.25dvh); --value: max(16px, 5.2dvh) }
+        article { gap: .42vmin }
+    }
+</style>
+<header hidden>MFT <strong></strong><aside><span>● Press</span><span>⇧ Shift</span></aside></header>
+<main><p role="status">Connecting…</p></main>
+<script>
+    const grid = document.querySelector('main')
+    function line(tag, text) {
+        const node = document.createElement(tag)
+        node.textContent = text
+        return node
+    }
+
+    // 12-bit screen approximations by switch index, classic then MF64 (global tag 33).
+    const colors = `
+        000 00f 00f 00f 00f 00f 01f 01f 01f 02f 02f 03f 03f 04f 05f 06f
+        07f 08f 09f 0bf 0df 0ef 0ff 0fe 0fd 0fc 0fc 0fb 0fa 0fa 0f9 0f8
+        0f7 0f7 0f6 0f5 0f5 0f4 0f3 0f3 0f2 0f1 0f0 0f0 0f0 0f0 0f0 0f0
+        0f0 0f0 0f0 0f0 0f0 0f0 1f0 1f0 1f0 2f0 3f0 4f0 5f0 7f0 9f0 cf0
+        ff0 fe0 fc0 fa0 f90 f80 f70 f60 f50 f40 f30 f30 f20 f10 f10 f10
+        f00 f00 f00 f00 f00 f00 f00 f01 f02 f02 f03 f04 f04 f05 f06 f07
+        f07 f08 f09 f09 f0a f0b f0b f0c f0d f0e f0e f0f d0f c0f a0f 90f
+        80f 70f 70f 70f 50e 40d 30c 20c 10c 10b 10a 10a 109 108 107 fff
+        000 222 777 fff f44 f00 700 200 fb6 f50 520 220 ff4 ff0 550 110
+        8f4 5f0 250 130 4f4 0f0 070 010 4f6 0f1 051 010 4f8 2e5 162 021
+        4fb 0f9 053 011 4bf 0af 045 011 48f 05f 052 001 44f 00f 007 002
+        84f 50f 106 103 f4f f0f 505 101 f48 f05 502 201 f10 930 750 460
+        030 053 057 00f 045 20c 777 222 f00 bf3 ae0 6f1 180 0f8 0af 02f
+        40f 70f a27 420 f40 8d0 7f1 0f0 3f2 5f7 3fc 58f 35c 87e c2f f05
+        f70 b40 8f0 850 330 141 153 112 125 642 a01 d54 d62 fd2 9d3 6b1
+        223 df6 8fb 99f 86f 444 777 dff 900 300 2c0 040 b40 430 b60 410
+    `.trim().split(/\s+/)
+
+    function cell({Turn, Shift, Press, color}, format) {
+        const item = document.createElement('article')
+        if (!Turn && !Shift && !Press) return item
+        if (color !== undefined) {
+            item.className = 'strip'
+            item.style.setProperty('--strip', '#' + colors[color])
+        }
+        if (Turn) {
+            const [module, parameter, value, warning] = format(Turn)
+            const title = document.createElement('div')
+            const name = line('span', module)
+            name.className = 'module'
+            if (module) title.append(name)
+            if (parameter) title.append(line('b', parameter))
+            item.append(title, line('output', value))
+            if (warning) item.append(line('em', warning))
+        }
+        const details = document.createElement('footer')
+        for (const [symbol, mapping] of [['●', Press], ['⇧', Shift]]) {
+            if (!mapping) continue
+            const [name, label, value, warning] = format(mapping)
+            const target = name && label && mapping[0] !== Turn?.[0] ? name + ' · ' + label : label || name
+            details.append(line('div', symbol + ' ' + target + (value ? ' ' + value : '')))
+            if (warning) details.append(line('em', warning))
+        }
+        item.append(details)
+        return item
+    }
+
+    let visibleBank
+    function render({bank, cells, status, light, topBar, caps, lengths = []}) {
+        function field(text, index) {
+            if (caps) text = text.toUpperCase()
+            return lengths[index] ? Array.from(text).slice(0, lengths[index]).join('') : text
+        }
+        function format([name, label, value, unit = '', warning]) {
+            const suffix = unit.trimStart()
+            const space = unit.slice(0, unit.length - suffix.length)
+            return [field(name, 0), field(label, 1),
+                    field(value, 2) + space + field(suffix, 3), warning]
+        }
+        document.body.classList.toggle("caps", !!caps)
+        document.title = bank ? "MFT · Bank " + bank : "MFT · " + status
+        document.querySelector("header").hidden = !topBar
+        document.body.classList.toggle("light", !!light)
+        document.querySelector('strong').textContent = bank ? 'Bank ' + bank : ''
+        if (bank && bank === visibleBank) {
+            cells.forEach((data, i) => {
+                const current = grid.children[i]
+                const next = cell(data, format)
+                if (current.isEqualNode(next)) return
+                const offset = current.scrollTop
+                current.replaceWith(next)
+                if (offset) next.scrollTop = offset
+            })
+        } else if (bank) grid.replaceChildren(...cells.map(data => cell(data, format)))
+        else grid.replaceChildren(line('p', status))
+        visibleBank = bank
+    }
+
+    function connect() {
+        const stream = new EventSource('/events')
+        let timeout
+        function lost() {
+            clearTimeout(timeout)
+            stream.close()
+            render({status: 'Connection lost · Reconnecting…', light: document.body.classList.contains('light')})
+            setTimeout(connect, 1000)
+        }
+        function alive() {
+            clearTimeout(timeout)
+            timeout = setTimeout(lost, 6000)
+        }
+        stream.onmessage = event => {
+            alive()
+            render(JSON.parse(event.data))
+        }
+        stream.addEventListener('ping', alive)
+        stream.onerror = lost
+        alive()
+    }
+    connect()
+</script>
+</html>

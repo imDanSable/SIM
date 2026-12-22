@@ -1,0 +1,127 @@
+name: Build plugin
+
+# tools/publish/publish.sh places this file in the public repo only.
+on:
+  workflow_dispatch:
+  # A release pushes master and its tag together; only the tag run builds it.
+  push:
+    branches: [dev]
+    tags: ['v*']
+
+env:
+  rack-sdk-version: 2.6.6
+  rack-plugin-toolchain-dir: /home/build/rack-plugin-toolchain
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/bloodbat/rack-plugin-toolchain-win-linux
+      options: --user root
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [win-x64, lin-x64]
+    steps:
+      - uses: actions/checkout@v6
+      - &stamp
+        name: Stamp branch builds with the commit
+        if: github.ref_type == 'branch'
+        run: |
+          version=$(jq -r .version plugin.json)-${GITHUB_SHA::7}
+          jq --arg v "$version" '.version = $v' plugin.json > plugin.json.tmp
+          mv plugin.json.tmp plugin.json
+      - name: Build plugin
+        run: |
+          export PLUGIN_DIR=$GITHUB_WORKSPACE
+          export JOBS=2
+          pushd ${{ env.rack-plugin-toolchain-dir }}
+          make plugin-build-${{ matrix.platform }}
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ env.rack-plugin-toolchain-dir }}/plugin-build/*.vcvplugin
+
+  build-mac:
+    name: mac-${{ matrix.platform }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v6
+      - *stamp
+      - name: Get Rack-SDK
+        run: |
+          curl -fsSL -o "$HOME/Rack-SDK.zip" \
+            "https://vcvrack.com/downloads/Rack-SDK-${{ env.rack-sdk-version }}-mac-${{ matrix.platform }}.zip"
+          unzip -q "$HOME/Rack-SDK.zip" -d "$HOME"
+      - name: Build plugin
+        run: |
+          CROSS_COMPILE_TARGET_x64=x86_64-apple-darwin
+          CROSS_COMPILE_TARGET_arm64=arm64-apple-darwin
+          export RACK_DIR=$HOME/Rack-SDK
+          export CROSS_COMPILE=$CROSS_COMPILE_TARGET_${{ matrix.platform }}
+          make dep
+          make dist
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-${{ matrix.platform }}
+          path: dist/*.vcvplugin
+
+  release:
+    name: Release
+    if: github.ref_type == 'tag'
+    needs: [build, build-mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGELOG: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md
+        run: |
+          gh release create "$GITHUB_REF_NAME" artifacts/*.vcvplugin --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes "Changes: [CHANGELOG.md]($CHANGELOG)"
+
+  nightly:
+    name: Nightly
+    # Nightly holds the newest published build, so a release replaces it too.
+    if: github.ref == 'refs/heads/dev' || github.ref_type == 'tag'
+    needs: [build, build-mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Replace the Nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # Nightbin reads the Nightly release; file names change per build, so replace it whole.
+        run: |
+          gh release delete Nightly --cleanup-tag --yes || true
+          gh release create Nightly artifacts/*.vcvplugin --target "$GITHUB_SHA" --prerelease \
+            --title Nightly --notes "$GITHUB_REF_NAME at $GITHUB_SHA, installed through Nightbin."

@@ -1,0 +1,281 @@
+{
+  "slug": "SIM",
+  "name": "SIM",
+  "version": "2.2.dev1",
+  "license": "GPL-3.0-or-later",
+  "brand": "SIM",
+  "author": "Dan Sable",
+  "authorEmail": "imdansable@gmail.com",
+  "manualUrl": "https://imdansable.github.io/sim-manual/",
+  "modules": [
+    {
+      "slug": "ReX",
+      "name": "ReX",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/rex/",
+      "description": "A wrapping window onto voltage or gate sequences of compatible SIM modules.\nNudge triggers and CV control of start and length.",
+      "tags": [
+        "Expander"
+      ],
+      "keywords": "range selection window rotate rotation increment decrement slice subarray loop"
+    },
+    {
+      "slug": "InX",
+      "name": "InX",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/inx/",
+      "description": "Input expander for modifying voltage or gate sequences of compatible SIM modules.\nSupports overwrite, insert and add/AND operations.",
+      "tags": [
+        "Expander"
+      ]
+    },
+    {
+      "slug": "Via",
+      "name": "Via",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/via/",
+      "description": "Polyphonic pass-through and sample & hold with support for SIM expanders to select, rotate, combine,\ninsert, remove and redistribute channels.",
+      "tags": [
+        "Polyphonic",
+        "Sample and hold"
+      ]
+    },
+    {
+      "slug": "Phi",
+      "name": "Phi",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/phi/",
+      "description": "Sequence channels of a polyphonic input using independent clock- or phasor-driven playheads.\nSupports sample & hold, track & hold, per channel timing and step advancement, and gate duration.\nExpanders extend the sequence to 64 steps and add per-channel start and length, step insertion and\nediting, glide, ratchets and random jumps.",
+      "tags": [
+        "Sequencer",
+        "Polyphonic",
+        "Switch",
+        "Sample and hold"
+      ],
+      "keywords": "multiplexer mux scanner selector demultiplex S&H T&H phase address arpeggiator portamento"
+    },
+    {
+      "slug": "ModX",
+      "name": "ModX",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/modx/",
+      "description": "Per-step modulation expander for Phi and Spike, adding randomness, ratchets and glide or ties.",
+      "tags": [
+        "Expander"
+      ]
+    },
+    {
+      "slug": "GaitX",
+      "name": "GaitX",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/gaitx/",
+      "description": "Outputs polyphonic end-of-cycle triggers, step phase and current step voltages from Phi and Spike.",
+      "tags": [
+        "Expander"
+      ]
+    },
+    {
+      "slug": "OutX",
+      "name": "OutX",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/outx/",
+      "description": "Output expander for routing voltages or gates from compatible SIM modules.\nSupports individual, normalled, copy and cut modes.",
+      "tags": [
+        "Expander"
+      ],
+      "keywords": "breakout demultiplexer extraction  subarray"
+    },
+    {
+      "slug": "Arr",
+      "name": "Arr",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/arr/",
+      "description": "Polyphonic CV source with musical scale and fraction-based\nquantization, displaying voltages, notes or fractions.\nExpanders provide rotate, insert, remove and routing of sub-arrays.",
+      "tags": [
+        "Polyphonic",
+        "Quantizer"
+      ]
+    },
+    {
+      "slug": "Bank",
+      "name": "Bank",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/bank/",
+      "description": "Polyphonic gate source with selectable voltage ranges and unipolar or bipolar output.\nExpanders provide rotate, insert, remove and routing of sub-arrays.",
+      "tags": [
+        "Polyphonic"
+      ]
+    },
+    {
+      "slug": "Spike",
+      "name": "Spike",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/spike/",
+      "description": "Fully polyphonic clock- or phasor-driven gate sequencer up to 64 steps.\nIndependent playheads and per-step CV control of gate duration and delay.\nExpanders add variable start and length, gate insertion and\nediting, ratchets, ties, probability and gate routing.",
+      "tags": [
+        "Sequencer",
+        "Polyphonic"
+      ],
+      "keywords": "pattern polymeter polyrhythm probability S&H T&H"
+    },
+    {
+      "slug": "Gmod",
+      "name": "Gmod",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/gmod/",
+      "description": "Clock- or phasor-driven polyphonic gate generator with\nCV-controlled delay, duration and timing quantization strength.",
+      "tags": [
+        "Polyphonic",
+        "Delay"
+      ],
+      "keywords": "grid scheduler"
+    },
+    {
+      "slug": "Tie",
+      "name": "Tie",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/tie/",
+      "description": "Polyphonic legato with adjustable glide time and response curve.\nOverlapping gates cause pitches to glide.",
+      "tags": [
+        "Polyphonic",
+        "Slew limiter"
+      ],
+      "keywords": "portamento glissando slide"
+    },
+    {
+      "slug": "Spreader",
+      "name": "Spreader",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/spreader/",
+      "description": "Spread a monophonic signal across up to 16 channels at equal\nvoltage intervals, wrapping between adjustable bounds.",
+      "tags": [
+        "Polyphonic",
+        "Sample and hold"
+      ]
+    },
+    {
+      "slug": "Coerce",
+      "name": "Coerce",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/coerce/",
+      "description": "Quantize a polyphonic signal to another polyphonic signal.\nSupports octave folding, directional quantization and triggered or continuous operation.",
+      "tags": [
+        "Quantizer",
+        "Polyphonic",
+        "Sample and hold"
+      ]
+    },
+    {
+      "slug": "Coerce6",
+      "name": "Coerce6",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/coerce6/",
+      "description": "Quantize a polyphonic signal to another polyphonic signal.\nSupports octave folding, directional quantization and triggered or continuous operation.",
+      "tags": [
+        "Quantizer",
+        "Polyphonic",
+        "Sample and hold"
+      ]
+    },
+    {
+      "slug": "Mem",
+      "name": "Mem",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/mem/",
+      "description": "Store and recall up to 64 polyphonic signals using arbitrary voltages as memory addresses.\nReads from the closest stored address.\nMemory content is saved with patch.",
+      "tags": [
+        "Sample and hold",
+        "Polyphonic"
+      ],
+      "keywords": "storage recall register lookup table"
+    },
+    {
+      "slug": "Groover",
+      "name": "Groover",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/groover/",
+      "description": "A fully polyphonic 16-channel rhythm sequencer based on Clarence Barlow's principle of metric\nindispensability and Marc Evanstein's SCAMP extension.\nSix distinct views visualize rhythmic structure, timing and expression.\nCompose and reshape expressive rhythms live while retaining their identity.\nSupports compound and irregular meters, custom groupings, tuplets,\nratchets, classic and novel swing, and per-channel randomization.",
+      "tags": [
+        "Sequencer",
+        "Polyphonic",
+        "Drum",
+        "Random"
+      ],
+      "keywords": "generative algorithmic drum percussion beat groove rhythm gate polymeter polyrhythm odd-time meter syncopation subdivision triplet swing shuffle accent velocity duration"
+    },
+    {
+      "slug": "SubX",
+      "name": "SubX",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/groover/#subx-expander-for-lcd-cvs",
+      "description": "Adds polyphonic CV control of Groover's bars, beats, rate, tuplet count and ratchet count.",
+      "tags": [
+        "Expander"
+      ]
+    },
+    {
+      "slug": "GrooverChannel",
+      "name": "Groover Channel",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/groover/#groover-channel-gates-velocity-and-duration-per-channel",
+      "description": "Groover satellite providing monophonic access to a selected Groover channel anywhere in the patch.",
+      "tags": [
+        "Expander"
+      ]
+    },
+    {
+      "slug": "MFT",
+      "name": "MFT",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/mft/",
+      "description": "MIDI Fighter Twister integration with assisted two-way MIDI mapping,\nper-gesture CV outputs and an optional Rack-aware 4×4 companion display for your phone.\nPhone holder STEP files available in the manual.",
+      "tags": [
+        "MIDI"
+      ],
+      "keywords": "DJ TechTools controller encoder mapping feedback"
+    },
+    {
+      "slug": "MFTBank",
+      "name": "MFT Bank",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/mft/#satellites",
+      "description": "Send one Twister bank to sixteen individual CV outputs.",
+      "tags": [
+        "MIDI"
+      ]
+    },
+    {
+      "slug": "MFTPoly",
+      "name": "MFT Poly",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/mft/#satellites",
+      "description": "Send up to eight Twister banks to separate 16-channel polyphonic CV outputs.",
+      "tags": [
+        "MIDI"
+      ]
+    },
+    {
+      "slug": "Snap",
+      "name": "Snap",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/snap/",
+      "description": "Polyphonic gate timing and duration quantizer with\nadjustable clock ratios and quantization strength.",
+      "tags": [
+        "Polyphonic"
+      ],
+      "keywords": "timing grid correction"
+    },
+    {
+      "slug": "Vary",
+      "name": "Vary",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/vary/",
+      "description": "Turing Machine-inspired polyphonic loop generator with up to 16 independent loops.\nMorph between stepped and smooth output, control how often and\nby how much steps change, or lock the loops entirely.\nThe loops are saved with the patch.",
+      "tags": [
+        "Polyphonic",
+        "Random",
+        "Sequencer",
+        "LFO"
+      ],
+      "keywords": "generative stochastic random walk mutation evolving looping probability slew smooth stepped"
+    },
+    {
+      "slug": "Polytail",
+      "name": "Polytail",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/polytail/",
+      "description": "Play overlapping notes on polyphonic sound generators without cutting off release tails.\nSupports polyphonic inputs and carries gate, pitch and eight additional CV signals per voice.",
+      "tags": [
+        "Polyphonic",
+        "Utility"
+      ],
+      "keywords": "voice allocation round robin release tails overlap note stealing sustain"
+    },
+    {
+      "slug": "Blank",
+      "name": "Blank",
+      "description": "Blank panel.",
+      "tags": [
+        "Blank"
+      ]
+    }
+  ],
+  "sourceUrl": "https://github.com/imDanSable/SIM",
+  "pluginUrl": "https://github.com/imDanSable/SIM",
+  "changelogUrl": "https://github.com/imDanSable/SIM/blob/dev/CHANGELOG.md"
+}

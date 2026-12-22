@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="7.500" height="42.250" viewBox="0 0 7.500 42.250">
+  <!-- SIM5 vertical 5-pos full-range. pos=3 (0=bottom). STEP=8.4625 -->
+  <rect x="0" y="0" width="7.500" height="42.250" rx="0.9" ry="0.9" fill="#000000"/>
+  <rect x="1.150" y="0.840" width="5.200" height="40.570"
+        rx="0.6" ry="0.6" fill="#2a2a2a" opacity="0.54"/>
+  <defs>
+    <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3D3B3B"/>
+      <stop offset="1" stop-color="#2D2C2C"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.750" y="9.303" width="6.000" height="6.720" fill="url(#sg)"/>
+  <rect x="0.750" y="9.303" width="6.000" height="0.600" fill="#797979"/>
+  <rect x="0.750" y="10.832" width="6.000" height="0.600" fill="#5E5E5E"/>
+  <rect x="0.750" y="12.363" width="6.000" height="0.600" fill="#5E5E5E"/>
+  <rect x="0.750" y="13.893" width="6.000" height="0.600" fill="#5E5E5E"/>
+  <rect x="0.750" y="15.422" width="6.000" height="0.600" fill="#5E5E5E"/>
+</svg>
