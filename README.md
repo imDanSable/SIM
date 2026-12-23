@@ -29,6 +29,9 @@ GPL-3.0-or-later. See [LICENSE.md](LICENSE.md).
 - [HetrickCV](https://github.com/mhetrick/hetrickcv) by Michael Hetrick, for his work on phasors.
 - [CV funk](https://codygeary.github.io/CV-Funk-Manual/) by Cody Geary, for setting the bar for
   module documentation.
+- [stoermelder](https://github.com/stoermelder/vcvrack-packone) by Benjamin Dill, for his work on
+  [MIDI-CAT](https://github.com/stoermelder/vcvrack-packone/blob/v2/docs/midicat/MidiCat.md),
+  making MIDI mapping rich and intuitive.
 - pachde, for the [developer notes](https://github.com/Paul-Dempsey/rack-dev-notes).
 - [Clarence Barlow](https://en.wikipedia.org/wiki/Clarence_Barlow), for indispensability, the
   rhythmic weighting behind Groover.

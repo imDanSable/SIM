@@ -43,7 +43,7 @@ void Mft::setCv(int index, uint8_t cc)
     const int bank = cv_->bank;
     const int position = index % kPositions;
     const bool bipolar = !isPress(index) && config_.layout()->controls[bank][position].hasDetent;
-    const float volts = bipolar ? (cc - (cc < 64 ? 63 : 64)) * (5.F / 63.F) : cc * (10.F / 127.F);
+    const float volts = bipolar ? mft::detentOffset(cc) * (5.F / 63.F) : cc * (10.F / 127.F);
     auto& previous = cv_->volts[bank][index];
     if (previous == volts) { return; }
     previous = volts;

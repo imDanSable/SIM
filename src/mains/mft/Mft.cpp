@@ -5,7 +5,11 @@
 
 Mft::Mft() : Main(NodeIdentity::Mft)
 {
-    config(0, 0, 0, 0);
+    config(PARAMS_LEN, 0, 0, 0);
+    for (int bank = 0; bank < kBanks; ++bank)
+        helper::RadioSwitches::configure(*configSwitch(PARAM_BANK + bank, 0.F, 1.F, 0.F,
+                                                       "Select bank " + std::to_string(bank + 1),
+                                                       {"Off", "On"}));
     output_.setChannel(-1);
 }
 
@@ -118,6 +122,7 @@ void Mft::receiveConfig(const Packet& reply)
         if (pendingChoice && choice.afterMidi <= next) {
             pendingChoice = false;
             playing_.choiceRevision = choice.revision;
+            playing_.bankPress = -1;
             playing_.bankCommand =
                 playing_.bank < 0 || choice.bank == playing_.bank ? -1 : choice.bank;
             reports_.publish(playing_);

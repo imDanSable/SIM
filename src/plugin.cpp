@@ -2,6 +2,7 @@
 #include "helpers/ControlRate.hpp"
 #include "mains/groover/Groover.hpp"
 #include "mains/groover/Tooltips.hpp"
+#include "mains/mft/Mft.hpp"
 #include "theme/Theme.hpp"
 #include "topology/ChainDefaults.hpp"
 
@@ -97,12 +98,14 @@ extern "C" json_t* settingsToJson()
     json_object_set_new(rootJ, "hideHints", json_boolean(hideHints));
     json_object_set_new(rootJ, "grooverFlapOpen", json_boolean(Groover::flapOpenByDefault));
     json_object_set_new(rootJ, "grooverPickerOpen", json_boolean(Groover::pickerOpenByDefault));
+    json_object_set_new(rootJ, "mftDisplay", Mft::defaultDisplay.toJson());
     return rootJ;
 }
 
 extern "C" void settingsFromJson(json_t* rootJ)
 {
     themeSettingsFromJson(rootJ);
+    Mft::defaultDisplay = Mft::Display::fromJson(json_object_get(rootJ, "mftDisplay"));
     readChainDefaults(rootJ);
     const json_t* period = rootJ != nullptr ? json_object_get(rootJ, "controlRate") : nullptr;
     setControlPeriod(json_is_integer(period) ? static_cast<unsigned>(json_integer_value(period))

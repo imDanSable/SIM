@@ -16,28 +16,24 @@ constexpr int kPortChars = 33;
 constexpr int kOwnerChars = 29;
 constexpr int kTargetChars = 9;
 constexpr int kCenter = NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE;
-constexpr float kRadius = 23.5F;
+constexpr float kRadius = 25.F;
+using mft::kMiddle;
+const Vec kCell{54.F, 61.5F};
 const Rect kBanks{{51, 65}, {240, 17}};
 const Rect kStatus{{8, 87}, {283, 17}};
-const Rect kInspector{{228, 109}, {63, 96}};
+const Rect kInspector{{228, 109}, {63, 64}};
 
 const Rect kRefresh{{274, 36}, {17, 17}};
 const Rect kIssues{{kStatus.pos.x + kStatus.size.x - 64, kStatus.pos.y}, {64, kStatus.size.y}};
 
-Rect bankCell(int bank)
+Rect inspectorRow(bool other)
 {
-    const float w = kBanks.size.x / Mft::kBanks;
-    return {kBanks.pos.plus({w * bank, 0}), {w, kBanks.size.y}};
-}
-
-Rect inspectorRow(Gesture gesture)
-{
-    const float h = kInspector.size.y / mft::kGestures.size();
-    return {kInspector.pos.plus({0, h * static_cast<int>(gesture)}), {kInspector.size.x, h}};
+    const float h = kInspector.size.y / 2;
+    return {kInspector.pos.plus({0, other ? h : 0}), {kInspector.size.x, h}};
 }
 
 Vec cellCentre(int position)
-{ return {33.5F + 54.F * (position % 4), 137.5F + 61.5F * (position / 4)}; }
+{ return {33.5F + kCell.x * (position % 4), 137.5F + kCell.y * (position / 4)}; }
 
 struct PreviewPad {
     mft::SwitchAction action;
@@ -77,11 +73,14 @@ constexpr std::array<PreviewPad, Mft::kPositions> kPreviewPads{{
 mft::Panel previewPanel()
 {
     mft::Panel panel;
+    panel.banks = {1, Mft::kBanks};
     for (int position = 0; position < Mft::kPositions; ++position) {
         const auto& example = kPreviewPads[position];
         auto& pad = panel.pads[position];
         pad.face = mft::ControlFace{example.action, example.color, 64, example.detent};
-        pad.rows.fill({.state = Mft::State::Ready, .bank = 1, .bankCount = Mft::kBanks});
+        pad.rows.fill({.state = Mft::State::Ready,
+                       .bank = panel.banks.active,
+                       .bankCount = panel.banks.count});
         if (pad.face->isShiftSwitch())
             pad.rows[2].state = Mft::State::Shift;
         else
@@ -122,111 +121,320 @@ void bar(NVGcontext* vg, Vec p, float w, float h, NVGcolor color)
     nvgFill(vg);
 }
 
-void disc(NVGcontext* vg, Vec p, float radius, bool lit = false)
+struct Finish {
+    NVGcolor top;
+    NVGcolor bottom;
+    NVGcolor rim;
+};
+
+void dome(NVGcontext* vg, Vec p, float radius, const Finish& finish)
 {
     nvgBeginPath(vg);
-    nvgCircle(vg, p.x, p.y + 1.F, radius);
-    nvgFillColor(vg, nvgRGBA(0, 0, 0, 120));
-    nvgFill(vg);
-    nvgBeginPath(vg);
     nvgCircle(vg, p.x, p.y, radius);
-    if (lit)
-        nvgFillColor(vg, palette::rgb(palette::switchGlowYellow));
-    else
-        nvgFillPaint(vg, nvgLinearGradient(vg, p.x, p.y - radius, p.x, p.y + radius,
-                                           nvgRGB(66, 66, 73), nvgRGB(24, 24, 27)));
+    nvgFillPaint(
+        vg, nvgLinearGradient(vg, p.x, p.y - radius, p.x, p.y + radius, finish.top, finish.bottom));
     nvgFill(vg);
     nvgStrokeWidth(vg, 1.3F);
-    nvgStrokeColor(vg, nvgRGB(15, 15, 17));
+    nvgStrokeColor(vg, finish.rim);
     nvgStroke(vg);
 }
 
-void glyph(NVGcontext* vg, Vec p, Gesture gesture, NVGcolor ink, float scale, bool hollow = false)
+void dot(NVGcontext* vg, Vec p, float radius, NVGcolor color)
+{
+    nvgBeginPath(vg);
+    nvgCircle(vg, p.x, p.y, radius);
+    nvgFillColor(vg, color);
+    nvgFill(vg);
+}
+
+const Finish kDark{nvgRGB(66, 66, 73), nvgRGB(24, 24, 27), nvgRGB(15, 15, 17)};
+
+void disc(NVGcontext* vg, Vec p, float radius, bool lit = false)
+{
+    const auto glow = palette::rgb(palette::switchGlowYellow);
+    dot(vg, p.plus({0, 1}), radius, nvgRGBA(0, 0, 0, 120));
+    dome(vg, p, radius, lit ? Finish{glow, glow, kDark.rim} : kDark);
+}
+
+void refreshGlyph(NVGcontext* vg, Vec p, NVGcolor ink)
 {
     nvgSave(vg);
     nvgTranslate(vg, p.x, p.y);
-    nvgScale(vg, scale, scale);
+    nvgScale(vg, 0.83F, 0.83F);
     nvgStrokeWidth(vg, 1.5F);
     nvgLineJoin(vg, NVG_ROUND);
     nvgStrokeColor(vg, ink);
     nvgBeginPath(vg);
-    switch (gesture) {
-        case Gesture::Turn:
-            nvgArc(vg, 0, 0, 5, -0.1F, 5.45F, NVG_CW);
-            nvgMoveTo(vg, -0.6F, -3.2F);
-            nvgLineTo(vg, 3.7F, -3.2F);
-            nvgLineTo(vg, 3.7F, -7.5F);
-            break;
-        case Gesture::Shifted:
-            nvgMoveTo(vg, -2, 5);
-            nvgLineTo(vg, -2, -1);
-            nvgLineTo(vg, -5, -1);
-            nvgLineTo(vg, 0, -6);
-            nvgLineTo(vg, 5, -1);
-            nvgLineTo(vg, 2, -1);
-            nvgLineTo(vg, 2, 5);
-            nvgClosePath(vg);
-            break;
-        case Gesture::Press:
-            nvgCircle(vg, 0, 0, 3.7F);
-            if (!hollow) {
-                nvgFillColor(vg, ink);
-                nvgFill(vg);
-            }
-            break;
-    }
+    nvgArc(vg, 0, 0, 5, -0.1F, 5.45F, NVG_CW);
+    nvgMoveTo(vg, -0.6F, -3.2F);
+    nvgLineTo(vg, 3.7F, -3.2F);
+    nvgLineTo(vg, 3.7F, -7.5F);
     nvgStroke(vg);
     nvgRestore(vg);
+}
+
+void path(NVGcontext* vg, std::initializer_list<Vec> points)
+{
+    nvgBeginPath(vg);
+    nvgMoveTo(vg, points.begin()->x, points.begin()->y);
+    for (const auto* p = points.begin() + 1; p != points.end(); ++p)
+        nvgLineTo(vg, p->x, p->y);
+}
+
+void ring(NVGcontext* vg,
+          float radius,
+          float width,
+          Mft::Look look,
+          NVGcolor ink,
+          bool detent,
+          float gap = 0)
+{
+    const bool mapped = look == Mft::Look::Good;
+    const bool error = look == Mft::Look::Error;
+    const float top = nvgDegToRad(-90);
+    const float half = nvgDegToRad(76);
+    const float head = width * 1.15F / radius;
+    const float start = top - half + (detent ? head : 0);
+    const float end = top + half - head;
+    nvgSave(vg);
+    nvgLineCap(vg, NVG_BUTT);
+    nvgStrokeColor(vg, ink);
+    nvgFillColor(vg, ink);
+    nvgStrokeWidth(vg, mapped ? width : error ? 2.2F : 1.5F);
+    const auto line = [&](float from, float to) {
+        const float dash = error ? 3.F / radius : to - from;
+        const float step = error ? 5.4F / radius : dash;
+        for (int i = 0; from + step * i < to; ++i) {
+            const float a = from + step * i;
+            nvgBeginPath(vg);
+            nvgArc(vg, 0, 0, radius, a, std::min(a + dash, to), NVG_CW);
+            nvgStroke(vg);
+        }
+    };
+    if (gap > 0) {
+        line(start, top - gap / radius);
+        line(top + gap / radius, end);
+    }
+    else
+        line(start, end);
+    const auto tip = [&](float angle, float length) {
+        const float h = width * (mapped ? 0.98F : 0.8F);
+        nvgSave(vg);
+        nvgRotate(vg, angle);
+        nvgTranslate(vg, radius, 0);
+        path(vg, {{-h, 0}, {h, 0}, {0, length}});
+        nvgFill(vg);
+        nvgRestore(vg);
+    };
+    tip(end, width * 1.4F);
+    if (detent) tip(start, -width * 1.4F);
+    nvgRestore(vg);
+}
+
+void mark(NVGcontext* vg, const mft::Pad& pad, Gesture gesture, NVGcolor ink, Mft::Look look)
+{
+    const bool mapped = look == Mft::Look::Good;
+    nvgSave(vg);
+    nvgLineCap(vg, NVG_ROUND);
+    nvgLineJoin(vg, NVG_ROUND);
+    nvgStrokeColor(vg, ink);
+    nvgFillColor(vg, ink);
+    const auto shape = [&] {
+        nvgClosePath(vg);
+        if (mapped) nvgFill(vg);
+        nvgStrokeWidth(vg, mapped ? 1.F : 1.5F);
+        nvgStroke(vg);
+    };
+    const auto shaft = [&] {
+        nvgStrokeWidth(vg, mapped ? 2.8F : 1.6F);
+        nvgStroke(vg);
+    };
+    const auto glyph = pad.glyph(gesture);
+    const bool lock = glyph == mft::Glyph::ShiftLock;
+    switch (glyph) {
+        case mft::Glyph::Shift:
+        case mft::Glyph::ShiftLock: {
+            const float foot = lock ? 1.8F : 5.F;
+            ring(vg, 10, mapped ? 2.5F : 2.6F, look, ink, pad.hasDetent());
+            nvgTranslate(vg, 0, 2.1F);
+            nvgScale(vg, 0.88F, 0.88F);
+            path(vg, {{-2.2F, foot},
+                      {-2.2F, -0.6F},
+                      {-5.6F, -0.6F},
+                      {0, -6.4F},
+                      {5.6F, -0.6F},
+                      {2.2F, -0.6F},
+                      {2.2F, foot}});
+            shape();
+            if (lock) {
+                path(vg, {{-3.2F, 5.2F}, {3.2F, 5.2F}});
+                nvgStrokeWidth(vg, mapped ? 2.4F : 1.5F);
+                nvgStroke(vg);
+            }
+            break;
+        }
+        case mft::Glyph::Latched:
+            path(vg, {{0, -7.6F}, {0, 2.6F}});
+            shaft();
+            path(vg, {{-4.6F, 3.6F}, {4.6F, 3.6F}, {0, 7.6F}});
+            shape();
+            break;
+        case mft::Glyph::Momentary:
+            path(vg, {{-4.7F, -7}, {-4.7F, 2.4F}});
+            nvgArc(vg, 0, 2.4F, 4.7F, NVG_PI, 0, NVG_CCW);
+            nvgLineTo(vg, 4.7F, -2);
+            shaft();
+            path(vg, {{0.7F, -3.4F}, {8.7F, -3.4F}, {4.7F, -7.4F}});
+            shape();
+            break;
+        case mft::Glyph::UnknownPress: bar(vg, {}, 7, mapped ? 2.8F : 1.6F, ink); break;
+    }
+    nvgRestore(vg);
+}
+
+void corners(NVGcontext* vg, float half, float arm, float width, NVGcolor ink, NVGcolor halo)
+{
+    nvgLineCap(vg, NVG_ROUND);
+    nvgLineJoin(vg, NVG_ROUND);
+    for (const bool under : {true, false}) {
+        nvgStrokeWidth(vg, under ? width + 1.8F : width);
+        nvgStrokeColor(vg, under ? halo : ink);
+        for (const float x : {-1.F, 1.F}) {
+            for (const float y : {-1.F, 1.F}) {
+                path(vg, {{x * half, y * (half - arm)},
+                          {x * half, y * half},
+                          {x * (half - arm), y * half}});
+                nvgStroke(vg);
+            }
+        }
+    }
+}
+
+NVGcolor detentInk(uint8_t color)
+{
+    const float blue = color / 127.F;
+    const float brightest = std::max(blue, 1.F - blue);
+    const auto lift = [&](float value) { return 0.22F + 0.78F * value / brightest; };
+    return nvgRGBf(lift(1.F - blue), 0.22F, lift(blue));
+}
+
+Mft::Look lookOf(const mft::Pad& pad, Gesture gesture, const PreviewPad* example)
+{ return example && !example->target(gesture).empty() ? Mft::Look::Good : pad[gesture].look(); }
+
+struct CellColors {
+    NVGcolor panel, text, mapped, free, error, faded;
+    NVGcolor shadow, well, strip, turnHalo, middleHalo;
+    Finish knob, cap, flat;
+};
+
+CellColors cellColors(ThemeId theme)
+{
+    using palette::Color;
+    using palette::rgb;
+    const auto panel = rgb(palette::panelBackground.forTheme(theme));
+    const auto text = rgb(palette::panelText.forTheme(theme));
+    const auto mapped = rgb(palette::lcdCvIndicatorClamped.forTheme(theme));
+    if (theme == ThemeId::Light) {
+        const auto ground = rgb(palette::lcdBackground.light);
+        const auto well = rgb(Color::graphite);
+        return {.panel = panel,
+                .text = text,
+                .mapped = mapped,
+                .free = nvgLerpRGBA(ground, rgb(Color::neutralGray), 0.62F),
+                .error = warning(theme),
+                .faded = nvgLerpRGBA(panel, text, 0.42F),
+                .shadow = nvgRGBA(0, 0, 0, 51),
+                .well = well,
+                .strip = well,
+                .turnHalo = ground,
+                .middleHalo = rgb(Color::snow),
+                .knob = {nvgRGB(238, 238, 239), nvgRGB(218, 218, 221), rgb(Color::mutedGray)},
+                .cap = {rgb(Color::offWhite), nvgRGB(210, 210, 214), rgb(Color::coolGray)},
+                .flat = {panel, panel, nvgRGB(178, 178, 182)}};
+    }
+    const auto well = nvgRGB(12, 12, 16);
+    return {.panel = panel,
+            .text = text,
+            .mapped = mapped,
+            .free = nvgLerpRGBA(nvgRGB(46, 46, 51), rgb(Color::paleGray), 0.5F),
+            .error = warning(theme),
+            .faded = nvgLerpRGBA(panel, text, 0.4F),
+            .shadow = nvgRGBA(0, 0, 0, 120),
+            .well = well,
+            .strip = kDark.bottom,
+            .turnHalo = well,
+            .middleHalo = well,
+            .knob = kDark,
+            .cap = {nvgRGB(75, 75, 84), nvgRGB(43, 43, 48), nvgRGB(18, 18, 20)},
+            .flat = {panel, panel, nvgRGB(23, 23, 26)}};
 }
 
 void drawCell(NVGcontext* vg,
               const mft::Pad& pad,
               int position,
-              bool selected,
-              Gesture gesture,
+              std::optional<Gesture> selected,
+              float pulse,
               const PreviewPad* example)
 {
+    const auto colors = cellColors(currentTheme());
+    const auto inkFor = [&](Mft::Look look) {
+        return look == Mft::Look::Good    ? colors.mapped
+               : look == Mft::Look::Error ? colors.error
+                                          : colors.free;
+    };
     const auto p = cellCentre(position);
-    const auto& face = pad.face;
-    disc(vg, p, kRadius);
-    if (selected) {
-        nvgBeginPath(vg);
-        nvgCircle(vg, p.x, p.y, kRadius + 2);
-        nvgStrokeWidth(vg, 1.5F);
-        nvgStrokeColor(vg, selection());
-        nvgStroke(vg);
+    nvgSave(vg);
+    nvgTranslate(vg, p.x, p.y);
+
+    dot(vg, {0, 1}, kRadius, colors.shadow);
+    dome(vg, {}, kRadius, colors.knob);
+    const float radius = (kMiddle + kRadius) / 2 + 0.2F;
+    const bool noTurn = pad[Gesture::Turn].cannotMap();
+    if (noTurn)
+        dot(vg, {}, kRadius - 0.6F, colors.panel);
+    else {
+        const auto look = lookOf(pad, Gesture::Turn, example);
+        ring(vg, radius, (kRadius - kMiddle) * 0.36F, look, inkFor(look), pad.hasDetent(),
+             pad.hasDetent() ? 5.F : 0.F);
     }
-    bar(vg, p, 1, 2 * kRadius, nvgRGB(20, 20, 22));
-    const auto right = pad.secondary();
-    for (bool secondary : {false, true}) {
-        const Vec center = p.plus({secondary ? 10.F : -10.F, 0});
-        if (secondary && !right) {
-            bar(vg, center, 7, 1.5F, palette::rgb(palette::Color::silver));
-            continue;
-        }
-        const auto g = secondary ? *right : Gesture::Turn;
-        const auto& status = pad[g];
-        const auto look = example && !example->target(g).empty() ? Mft::Look::Good : status.look();
+
+    const auto gesture = selected ? pad.shownSecondary(*selected) : pad.secondary();
+    const float cap = kMiddle - 0.6F;
+    if (pad[gesture].cannotMap())
+        dome(vg, {}, cap, colors.flat);
+    else {
+        dome(vg, {}, cap, colors.cap);
+        const auto look = lookOf(pad, gesture, example);
         if (look == Mft::Look::Error)
-            comp::drawLcdText(vg, "!", center, 15.F, warning(ThemeId::Dark));
+            comp::drawLcdText(vg, "!", {0, 0.5F}, 17.F, inkFor(look));
         else {
-            const auto ink = look == Mft::Look::Good ? nvgRGB(255, 202, 115)
-                             : status.canLearn()     ? nvgRGB(201, 201, 211)
-                                                     : nvgRGB(116, 116, 124);
-            glyph(vg, center, g, ink, 1.F, look == Mft::Look::Off);
+            nvgSave(vg);
+            nvgScale(vg, cap / 11.8F, cap / 11.8F);
+            mark(vg, pad, gesture, inkFor(look), look);
+            nvgRestore(vg);
         }
-        if (selected && gesture == g)
-            bar(vg, center.plus({0, 10}), 8, 1.6F, palette::rgb(palette::cvIndicator));
     }
-    if (!face) return;
-    const auto rgb = mft::kKnobColors[face->knobColor];
-    bar(vg, p.plus({0, 17}), 18, 3,
-        nvgRGB((rgb >> 8) * 17, ((rgb >> 4) & 15) * 17, (rgb & 15) * 17));
-    if (face->hasDetent) {
-        const float blue = face->detentColor / 127.F;
-        bar(vg, p.minus({0, 18}), 4, 6, nvgRGB(12, 12, 16));
-        bar(vg, p.minus({0, 18}), 3, 5, nvgRGBf(1.F - blue, 0, blue));
+
+    if (pad.face) {
+        const auto rgb = mft::kKnobColors[pad.face->knobColor];
+        const Vec strip{0, kRadius - 4.4F};
+        bar(vg, strip, 18, 5, colors.strip);
+        bar(vg, strip, 16, 3, nvgRGB((rgb >> 8) * 17, ((rgb >> 4) & 15) * 17, (rgb & 15) * 17));
     }
+    if (pad.hasDetent() && !noTurn) {
+        dot(vg, {0, -radius}, 3.7F, colors.well);
+        dot(vg, {0, -radius}, 2.7F, detentInk(pad.face->detentColor));
+    }
+    if (selected) {
+        const bool dead = pad[*selected].cannotMap();
+        nvgGlobalAlpha(vg, pulse);
+        if (*selected == Gesture::Turn)
+            corners(vg, kRadius + 0.2F, 8, 2.4F, dead ? colors.faded : accent(), colors.turnHalo);
+        else
+            corners(vg, kMiddle * 0.94F, kMiddle * 0.42F, 2.2F, dead ? colors.faded : colors.text,
+                    colors.middleHalo);
+    }
+    nvgRestore(vg);
 }
 
 struct MftButtonWidget : widget::OpaqueWidget {
@@ -278,6 +486,33 @@ struct MftButtonWidget : widget::OpaqueWidget {
     }
 };
 
+struct MftCellWidget : MftButtonWidget {
+    MftButtonWidget* learn;
+    std::function<void(Vec)> pick;
+
+    MftCellWidget(int position,
+                  MftButtonWidget* learn,
+                  std::function<void(Vec)> click,
+                  std::function<std::string()> tooltip)
+        : MftButtonWidget({cellCentre(position).minus(kCell.div(2)), kCell},
+                          {},
+                          std::move(tooltip)),
+          learn(learn),
+          pick(std::move(click))
+    {
+    }
+
+    void onButton(const ButtonEvent& e) override
+    {
+        MftButtonWidget::onButton(e);
+        if (e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT)
+            pick(e.pos.minus(box.size.div(2)));
+    }
+
+    void onDoubleClick(const DoubleClickEvent&) override
+    { APP->event->setSelectedWidget(learn); }
+};
+
 struct MftPortWidget : MftButtonWidget {
     std::string label;
 
@@ -297,13 +532,6 @@ struct MftPortWidget : MftButtonWidget {
         nvgRestore(args.vg);
     }
 };
-
-ParamWidget* controlAt(Widget* target)
-{
-    if (!target) return nullptr;
-    if (auto* param = dynamic_cast<ParamWidget*>(target)) return param;
-    return target->getAncestorOfType<ParamWidget>();
-}
 
 struct MftLearnWidget : MftButtonWidget {
     MftLearnWidget() : MftButtonWidget(sideRow(0)) {}
@@ -333,7 +561,7 @@ struct MftLearnWidget : MftButtonWidget {
             hover.context = &context;
             hover.pos = e.pos;
             parent->onHover(hover);
-            auto* param = controlAt(context.target);
+            auto* param = learn->controlAt(context.target);
             if (param)
                 e.consume(learn->keepLearningAfter(*param) ? learn : nullptr);
             else if (context.target == learn)
@@ -344,7 +572,7 @@ struct MftLearnWidget : MftButtonWidget {
 
     void onSelect(const SelectEvent& e) override
     {
-        auto* m = getAncestorOfType<ModuleWidget>()->getModule<Mft>();
+        auto* m = mapper();
         const auto status = m ? m->status(position, -1, gesture) : Mft::Status{};
         if (!status.canLearn()) {
             e.setTarget(nullptr);
@@ -371,9 +599,18 @@ struct MftLearnWidget : MftButtonWidget {
         if (e.action == GLFW_PRESS) APP->event->setSelectedWidget(nullptr);
     }
 
+    ParamWidget* controlAt(Widget* target)
+    {
+        if (!target) return nullptr;
+        auto* param = dynamic_cast<ParamWidget*>(target);
+        if (!param) param = target->getAncestorOfType<ParamWidget>();
+        const auto* m = mapper();
+        return param && m && m->canLearnTarget(param->module, gesture) ? param : nullptr;
+    }
+
     bool keepLearningAfter(ParamWidget& param)
     {
-        auto* m = getAncestorOfType<ModuleWidget>()->getModule<Mft>();
+        auto* m = mapper();
         if (!m) return false;
         const auto result = param.module ? m->learn(param.module->id, param.paramId, position,
                                                     gesture, bankVisit, shown)
@@ -387,23 +624,74 @@ struct MftLearnWidget : MftButtonWidget {
         position = next;
         return true;
     }
+
+   private:
+    Mft* mapper()
+    {
+        auto* widget = getAncestorOfType<ModuleWidget>();
+        return widget ? widget->getModule<Mft>() : nullptr;
+    }
 };
 
-struct MftBankButtonWidget : widget::OpaqueWidget {
-    explicit MftBankButtonWidget(int bank) : bank(bank)
-    { box = bankCell(bank); }
-
+struct MftBankButtonWidget : ParamWidget {
     void onButton(const ButtonEvent& e) override
     {
-        OpaqueWidget::onButton(e);
-        if (e.action != GLFW_PRESS || e.button != GLFW_MOUSE_BUTTON_LEFT) return;
-        auto* m = getAncestorOfType<ModuleWidget>()->getModule<Mft>();
-        if (m && m->selectBank(bank)) return;
+        ParamWidget::onButton(e);
+        if (!module || e.action != GLFW_PRESS || e.button != GLFW_MOUSE_BUTTON_LEFT) return;
+        if (static_cast<Mft*>(module)->selectBank(paramId - Mft::PARAM_BANK)) return;
         if (auto* learn = dynamic_cast<MftLearnWidget*>(APP->event->getSelectedWidget()))
             e.consume(learn);
     }
+};
 
-    int bank;
+struct MftBankRowWidget : widget::Widget {
+    MftBankRowWidget(Mft* module, const mft::Panel::Banks& banks) : banks_(banks)
+    {
+        box = kBanks;
+        for (int bank = 0; bank < Mft::kBanks; ++bank) {
+            const auto cell = bankCell(bank);
+            auto* button =
+                createParam<MftBankButtonWidget>(cell.pos, module, Mft::PARAM_BANK + bank);
+            button->box.size = cell.size;
+            addChild(button);
+        }
+    }
+
+    void draw(const DrawArgs& args) override
+    {
+        auto* vg = args.vg;
+        comp::drawLcdBackground(vg, box.size);
+        for (int bank = 0; bank < Mft::kBanks; ++bank) {
+            const auto cell = bankCell(bank);
+            const Vec p = cell.getCenter();
+            const bool active = bank == banks_.active;
+            if (active) {
+                nvgBeginPath(vg);
+                nvgRoundedRect(vg, cell.pos.x + 0.5F, cell.pos.y + 0.5F, cell.size.x - 1,
+                               cell.size.y - 1, 2);
+                nvgFillColor(vg, accent());
+                nvgFill(vg);
+            }
+            else if (bank > 0)
+                bar(vg, {cell.pos.x, p.y}, 0.6F, cell.size.y - 1,
+                    palette::rgb(palette::lcdOutline));
+            const auto ink = active ? palette::rgb(palette::lcdBackground.forTheme(currentTheme()))
+                             : bank < banks_.count
+                                 ? selection()
+                                 : palette::rgb(palette::panelText.forTheme(currentTheme()), 95);
+            comp::drawLcdText(vg, std::to_string(bank + 1), p, 10.5F, ink);
+        }
+        Widget::draw(args);
+    }
+
+   private:
+    const mft::Panel::Banks& banks_;
+
+    static Rect bankCell(int bank)
+    {
+        const float w = kBanks.size.x / Mft::kBanks;
+        return {{w * bank, 0}, {w, kBanks.size.y}};
+    }
 };
 
 void selectPort(Mft& module, midi::Port& port)
@@ -429,6 +717,15 @@ void selectPort(Mft& module, midi::Port& port)
     }
 }
 
+const char* switchName(mft::SwitchAction action)
+{
+    constexpr std::array kActions{"CC hold",      "CC toggle", "Note hold",   "Note toggle",
+                                  "Reset",        "Inv reset", "Fine adjust", "Shift hold",
+                                  "Shift toggle", "Program",   "Disabled",    "MCU button"};
+    const auto i = static_cast<size_t>(action);
+    return i < kActions.size() ? kActions[i] : "Unsupported";
+}
+
 ParamQuantity* mappedParameter(const Mft::Status& status)
 {
     auto* rack = APP->scene ? APP->scene->rack : nullptr;
@@ -446,20 +743,17 @@ struct MftWidget : ThemedModuleWidget {
         setModule(module);
         addChild(learn_ = new MftLearnWidget);
         for (int i = 0; i < Mft::kPositions; ++i) {
-            const auto p = cellCentre(i);
-            for (bool right : {false, true}) {
-                const Vec start = p.minus({right ? 0.F : kRadius, kRadius});
-                addChild(new MftButtonWidget(
-                    {start, {kRadius, 2 * kRadius}},
-                    [this, i, right] {
-                        select(i, panel_.pads[i].gestureForHalf(right, learn_->gesture));
-                    },
-                    [this, i] { return links(i); }));
-            }
+            addChild(new MftCellWidget(
+                i, learn_, [this, i](Vec at) { select(i, panel_.pads[i].gestureAt(at)); },
+                [this, i] { return links(i); }));
         }
-        for (const auto g : mft::kGestures) {
+        for (const bool other : {false, true}) {
             addChild(new MftButtonWidget(
-                inspectorRow(g), [this, g] { select(learn_->position, g); },
+                inspectorRow(other),
+                [this, other] {
+                    const auto& pad = panel_.pads[learn_->position];
+                    select(learn_->position, pad.rowGesture(other, learn_->gesture));
+                },
                 [this] { return links(learn_->position); }));
         }
         addChild(new MftButtonWidget(sideRow(1), [this, module] {
@@ -486,8 +780,7 @@ struct MftWidget : ThemedModuleWidget {
                 if (module) module->readTwister();
             },
             [] { return "Read Twister"; }));
-        for (int bank = 0; bank < Mft::kBanks; ++bank)
-            addChild(new MftBankButtonWidget(bank));
+        addChild(new MftBankRowWidget(module, panel_.banks));
         addChild(new MftButtonWidget(kIssues, [this] {
             const auto issues = panel_.issues(learn_->position, learn_->gesture);
             if (!learn_->layer && issues.count) select(issues.position, issues.gesture);
@@ -513,7 +806,15 @@ struct MftWidget : ThemedModuleWidget {
                 "Labels", {"Module and parameter", "Module", "Parameter"},
                 [m] { return static_cast<size_t>(m->display.labels); },
                 [m](size_t mode) { m->display.labels = static_cast<Mft::Display::Labels>(mode); }));
+            options->addChild(createIndexSubmenuItem(
+                "Rotation display", {"Numbers", "Bars", "Bars and numbers"},
+                [m] { return static_cast<size_t>(m->display.rotation); },
+                [m](size_t mode) {
+                    m->display.rotation = static_cast<Mft::Display::Rotation>(mode);
+                }));
             options->addChild(createBoolPtrMenuItem("Units", "", &m->display.units));
+            options->addChild(createBoolPtrMenuItem("Press and shift assignments", "",
+                                                    &m->display.secondaryAssignments));
             options->addChild(
                 createBoolPtrMenuItem("Press and shift values", "", &m->display.secondaryValues));
             options->addChild(createBoolPtrMenuItem("Knob colour", "", &m->display.knobColor));
@@ -541,6 +842,11 @@ struct MftWidget : ThemedModuleWidget {
                 "Theme", {"Dark", "Light"}, [m] { return static_cast<size_t>(m->display.light); },
                 [m](size_t mode) { m->display.light = mode == 1; }));
             options->addChild(new MenuSeparator);
+            options->addChild(
+                createMenuItem("Save as default", "", [m] { Mft::defaultDisplay = m->display; }));
+            options->addChild(
+                createMenuItem("Load defaults", "", [m] { m->display = Mft::defaultDisplay; }));
+            options->addChild(new MenuSeparator);
             options->addChild(createSubmenuItem(
                 "Network",
                 !m->network.enabled                                   ? "Off"
@@ -549,29 +855,22 @@ struct MftWidget : ThemedModuleWidget {
                                                                       : server_.url(),
                 [this, m](ui::Menu* menu) { networkMenu(menu, m->network); }));
         }));
-        const auto status = m->status();
         const int position = learn_->position;
-        const auto gesture = learn_->gesture;
-        for (int bank = 0; bank < Mft::kBanks; ++bank) {
-            const auto mapping = m->status(position, bank, gesture);
-            if (!mapping.showClearInMenu()) continue;
-            std::string label = mapping.conflict ? "Restore conflict" : "";
-            if (auto* quantity = mappedParameter(mapping)) {
-                if (!label.empty()) label += " / ";
-                label += quantity->module->model->name + " / " + quantity->getLabel();
+        for (const auto gesture : mft::kGestures) {
+            for (int bank = 0; bank < Mft::kBanks; ++bank) {
+                const auto mapping = m->status(position, bank, gesture);
+                if (!mapping.showClearInMenu()) continue;
+                std::string label = mapping.conflict ? "Restore conflict" : "";
+                if (auto* quantity = mappedParameter(mapping)) {
+                    if (!label.empty()) label += " / ";
+                    label += quantity->module->model->name + " / " + quantity->getLabel();
+                }
+                menu->addChild(createMenuItem(
+                    string::f("Clear %s %d in bank %d", kGestureNames[static_cast<int>(gesture)],
+                              position + 1, bank + 1),
+                    label, [m, position, bank, gesture] { m->clear(position, bank, gesture); }));
             }
-            menu->addChild(createMenuItem(
-                string::f("Clear %s %d in bank %d", kGestureNames[static_cast<int>(gesture)],
-                          position + 1, bank + 1),
-                label, [m, position, bank, gesture] { m->clear(position, bank, gesture); }));
         }
-        if (!status.bankCount) return;
-        std::vector<std::string> banks;
-        for (int i = 1; i <= status.bankCount; ++i)
-            banks.push_back(std::to_string(i));
-        menu->addChild(createIndexSubmenuItem(
-            "Bank", banks, [m] { return m->status().bank; },
-            [m](size_t bank) { m->selectBank(bank); }));
     }
 
     void step() override
@@ -583,7 +882,9 @@ struct MftWidget : ThemedModuleWidget {
         m->service(now);
         server_.apply(*m, page_, now);
         server_.step(*m, now);
+        const auto visit = selectedStatus().bankVisit;
         m->readPanel(panel_);
+        learn_->gesture = panel_.pads[learn_->position].reselect(learn_->gesture, visit);
         auto* in = m->input().getDevice();
         auto* out = m->output().getDevice();
         input_->label = in ? string::ellipsize(in->getName(), kPortChars) : "Select input";
@@ -602,38 +903,19 @@ struct MftWidget : ThemedModuleWidget {
         comp::drawSwitchLabel(vg, "midi out", 28, 53, kCenter, {});
         comp::drawSwitchLabel(vg, "bank", 28, 73.5F, kCenter, {});
         disc(vg, kRefresh.getCenter(), 8);
-        glyph(vg, kRefresh.getCenter(), Gesture::Turn,
-              Mft::readLook(status.state) == Mft::Look::Error ? warning(ThemeId::Dark)
-                                                              : nvgRGB(248, 248, 248),
-              0.83F);
-        lcd(vg, kBanks);
-        for (int bank = 0; bank < Mft::kBanks; ++bank) {
-            const auto cell = bankCell(bank);
-            const Vec p = cell.getCenter();
-            const bool active = bank == status.bank;
-            if (active) {
-                nvgBeginPath(vg);
-                nvgRoundedRect(vg, cell.pos.x + 0.5F, cell.pos.y + 0.5F, cell.size.x - 1,
-                               cell.size.y - 1, 2);
-                nvgFillColor(vg, accent());
-                nvgFill(vg);
-            }
-            else if (bank > 0)
-                bar(vg, {cell.pos.x, p.y}, 0.6F, cell.size.y - 1,
-                    palette::rgb(palette::lcdOutline));
-            const auto ink = active ? palette::rgb(palette::lcdBackground.forTheme(currentTheme()))
-                             : bank < status.bankCount
-                                 ? selection()
-                                 : palette::rgb(palette::panelText.forTheme(currentTheme()), 95);
-            comp::drawLcdText(vg, std::to_string(bank + 1), p, 10.5F, ink);
-        }
+        refreshGlyph(vg, kRefresh.getCenter(),
+                     Mft::readLook(status.state) == Mft::Look::Error ? warning(ThemeId::Dark)
+                                                                     : nvgRGB(248, 248, 248));
         drawStatus(vg, m, status);
+        const bool learning = learn_->layer != nullptr;
+        const auto pulse =
+            learning ? static_cast<float>(0.55 + 0.45 * std::cos(system::getTime() * 4)) : 1.F;
         for (int i = 0; i < Mft::kPositions; ++i)
-            drawCell(vg, panel_.pads[i], i, i == learn_->position, learn_->gesture,
+            drawCell(vg, panel_.pads[i], i,
+                     i == learn_->position ? std::optional{learn_->gesture} : std::nullopt, pulse,
                      m ? nullptr : &kPreviewPads[i]);
         const auto* example = m ? nullptr : &kPreviewPads[learn_->position];
         drawInspector(vg, panel_.pads[learn_->position], example);
-        const bool learning = learn_->layer != nullptr;
         drawAction(vg, 0, learning ? "stop" : "learn", status.canLearn(), learning);
         drawAction(vg, 1, "clear",
                    example ? !example->target(learn_->gesture).empty() : status.canClear());
@@ -655,7 +937,7 @@ struct MftWidget : ThemedModuleWidget {
         lcd(vg, kStatus);
         const Vec middle = kStatus.getCenter();
         if (learn_->layer && m) {
-            const auto* param = controlAt(APP->event->getHoveredWidget());
+            const auto* param = learn_->controlAt(APP->event->getHoveredWidget());
             const auto* owner = param && param->module
                                     ? APP->engine->getParamHandle(param->module->id, param->paramId)
                                     : nullptr;
@@ -690,21 +972,30 @@ struct MftWidget : ThemedModuleWidget {
     void drawInspector(NVGcontext* vg, const mft::Pad& pad, const PreviewPad* example) const
     {
         lcd(vg, kInspector);
-        for (auto g : mft::kGestures) {
+        for (const bool other : {false, true}) {
+            const auto g = pad.rowGesture(other, learn_->gesture);
             const auto& state = pad[g];
-            const auto row = inspectorRow(g);
-            const Vec p{row.pos.x + 10, row.getCenter().y};
-            if (g != Gesture::Turn)
+            const auto row = inspectorRow(other);
+            const Vec p{row.pos.x + 12, row.getCenter().y};
+            if (other)
                 bar(vg, {row.getCenter().x, row.pos.y}, row.size.x - 1, 0.6F,
                     palette::rgb(palette::lcdOutline));
             const bool selected = learn_->gesture == g;
-            if (selected) bar(vg, p.minus({8, 0}), 2, row.size.y - 2, selection());
+            if (selected) bar(vg, p.minus({10, 0}), 2, row.size.y - 2, selection());
             const auto ink = state.look() == Mft::Look::Error ? warning(currentTheme())
                              : selected ? accent()
                                         : palette::rgb(palette::panelText.forTheme(currentTheme()),
                                                        state.canLearn() || state.saved ? 255 : 125);
-            glyph(vg, p, g, ink, 0.76F);
-            const Vec center = p.plus({29, 0});
+            const auto look = lookOf(pad, g, example);
+            nvgSave(vg);
+            nvgTranslate(vg, p.x, p.y);
+            nvgScale(vg, 0.72F, 0.72F);
+            if (g == Gesture::Turn)
+                ring(vg, 9, 3, look, ink, pad.hasDetent());
+            else
+                mark(vg, pad, g, ink, look);
+            nvgRestore(vg);
+            const Vec center = p.plus({28, 0});
             const auto target = example ? example->target(g) : std::string_view{};
             if (!target.empty()) {
                 comp::drawLcdText(vg, "Filter", center.minus({0, 5.5F}), 8.F, ink);
@@ -721,14 +1012,6 @@ struct MftWidget : ThemedModuleWidget {
             else
                 comp::drawLcdText(vg, state.rowLabel(), center, 8.5F, ink);
         }
-        const auto& face = pad.face;
-        if (!face) return;
-        constexpr std::array kActions{"CC hold",      "CC toggle", "Note hold",   "Note toggle",
-                                      "Reset",        "Inv reset", "Fine adjust", "Shift hold",
-                                      "Shift toggle", "Program",   "Disabled",    "MCU button"};
-        const auto i = static_cast<size_t>(face->switchAction);
-        comp::drawLcdText(vg, i < kActions.size() ? kActions[i] : "Unsupported", {259.5F, 215},
-                          8.5F);
     }
 
     static void drawAction(NVGcontext* vg,
@@ -764,6 +1047,7 @@ struct MftWidget : ThemedModuleWidget {
             if (mapping.look() == Mft::Look::Error || !mapping.canLearn())
                 text += string::f(" (%s)", mapping.message());
         }
+        if (pad.face) text += string::f("\nSwitch: %s", switchName(pad.face->switchAction));
         return text;
     }
 

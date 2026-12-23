@@ -37,6 +37,9 @@ constexpr uint8_t kMcuFader = 7;
 constexpr uint8_t kVpot = 8;
 constexpr uint8_t kDisabled = 9;
 
+constexpr int detentOffset(int cc)
+{ return cc - (cc < 64 ? 63 : 64); }
+
 struct ControlFace {
     SwitchAction switchAction{};
     uint8_t knobColor{};

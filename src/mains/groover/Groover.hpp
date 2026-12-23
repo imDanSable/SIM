@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../helpers/Latest.hpp"
+#include "../../helpers/RadioSwitches.hpp"
 #include "../../helpers/VoiceMask.hpp"
 #include "../../plugin.hpp"
 #include "../../topology/Connectable.hpp"
@@ -100,7 +101,10 @@ struct Groover : Main<Groover>, GrooverPorts {
     void previewGrouping(int layer, const groover::Grouping& value);
     void cancelGroupingPreview();
     void pickLayer(int layer)
-    { syncLayerButtons(helper::VoiceMask::of(layer)); }
+    {
+        pressLayer(layer, displayVoices(), rack::system::getTime());
+        layerSwitches_.show(pickedLayer);
+    }
     void followLayerButtons(double now = rack::system::getTime());
     [[nodiscard]] bool layerBlinking(int layer, double now = rack::system::getTime()) const;
     [[nodiscard]] int shownLayer() const noexcept;
@@ -242,9 +246,9 @@ struct Groover : Main<Groover>, GrooverPorts {
 
    private:
     friend class Main<Groover>;
-    helper::VoiceMask heldLayers_;
+    helper::RadioSwitches layerSwitches_{*this, PARAM_SELECT, kMaxVoices};
     std::array<double, kMaxVoices> refusedAt_{};
-    void syncLayerButtons(helper::VoiceMask presses = {}, double now = rack::system::getTime());
+    void pressLayer(int layer, int voices, double now);
     void onMembersChange() override
     { observation_.bindMembers(chainMembers(ChainSide::Left), satellites()); }
 

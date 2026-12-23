@@ -1,12 +1,27 @@
 #include "DisplayReading.hpp"
 #include "Mft.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 namespace {
 
 json_t* displayText(const std::string& text)
 {
     auto* value = json_stringn(text.data(), text.size());
     return value ? value : json_string("�");
+}
+
+void addBar(json_t* cell, const char* key, float scaled, bool detent)
+{
+    if (!std::isfinite(scaled)) return;
+    float value = std::clamp(scaled, 0.F, 1.F);
+    if (detent) {
+        const int cc = std::lround(value * 127.F);
+        value = mft::detentOffset(cc) / 63.F;
+        json_object_set_new(cell, "detent", json_true());
+    }
+    json_object_set_new(cell, key, json_real(value));
 }
 
 }  // namespace
@@ -32,6 +47,49 @@ const char* Mft::statusText(State state)
     return "";
 }
 
+Mft::Display Mft::defaultDisplay;
+
+json_t* Mft::Display::toJson() const
+{
+    return json_pack(
+        "{s:i,s:i,s:b,s:b,s:b,s:b,s:b,s:b,s:b,s:i,s:o}", "labels", static_cast<int>(labels),
+        "rotation", static_cast<int>(rotation), "secondaryAssignments", secondaryAssignments,
+        "units", units, "secondaryValues", secondaryValues, "light", light, "knobColor", knobColor,
+        "topBar", topBar, "caps", caps, "decimals", decimals, "lengths", lengthsJson());
+}
+
+Mft::Display Mft::Display::fromJson(const json_t* options)
+{
+    Display display;
+    if (options) {
+        const auto labels = json_integer_value(json_object_get(options, "labels"));
+        if (labels >= 0 && labels <= static_cast<int>(Display::Labels::Parameter))
+            display.labels = static_cast<Display::Labels>(labels);
+        const auto rotation = json_integer_value(json_object_get(options, "rotation"));
+        if (rotation >= 0 && rotation <= static_cast<int>(Rotation::Both))
+            display.rotation = static_cast<Rotation>(rotation);
+        display.secondaryAssignments =
+            !json_is_false(json_object_get(options, "secondaryAssignments"));
+        auto* decimals = json_object_get(options, "decimals");
+        const auto digits = json_integer_value(decimals);
+        if (json_is_integer(decimals) && digits >= -1 && digits <= Display::kMaxDecimals)
+            display.decimals = digits;
+        const auto* lengths = json_object_get(options, "lengths");
+        for (size_t i = 0; i < display.lengths.size(); ++i) {
+            const auto length = json_integer_value(json_array_get(lengths, i));
+            if (length > 0 && length <= Display::kMaxLength) display.lengths[i] = length;
+        }
+        display.units = !json_is_false(json_object_get(options, "units"));
+        display.secondaryValues = json_is_true(json_object_get(options, "secondaryValues"));
+        display.light = json_is_true(json_object_get(options, "light"));
+        auto* color = json_object_get(options, "knobColor");
+        display.knobColor = json_is_true(color ? color : json_object_get(options, "detent"));
+        display.topBar = json_is_true(json_object_get(options, "topBar"));
+        display.caps = json_is_true(json_object_get(options, "caps"));
+    }
+    return display;
+}
+
 json_t* Mft::Display::lengthsJson() const
 {
     auto* result = json_array();
@@ -48,6 +106,7 @@ std::string Mft::displayFrame() const
     if (display.light) json_object_set_new(frame, "light", json_true());
     if (display.topBar) json_object_set_new(frame, "topBar", json_true());
     if (display.caps) json_object_set_new(frame, "caps", json_true());
+    if (!display.secondaryAssignments) json_object_set_new(frame, "hideSecondary", json_true());
     if (active.bank < 0)
         json_object_set_new(frame, "status", json_string(statusText(active.state)));
     else {
@@ -59,6 +118,7 @@ std::string Mft::displayFrame() const
             auto* cell = json_object();
             json_array_append_new(cells, cell);
             for (auto gesture : {Gesture::Turn, Gesture::Shifted, Gesture::Press}) {
+                if (gesture != Gesture::Turn && !display.secondaryAssignments) break;
                 const int index = slotIndex(position, gesture);
                 const auto& slot = slots_[active.bank][index];
                 const auto* key = kGestureLabels[static_cast<int>(gesture)];
@@ -75,7 +135,13 @@ std::string Mft::displayFrame() const
                                         json_integer(report.faces[position].knobColor));
                 std::string value;
                 std::string unit;
-                if (gesture == Gesture::Turn || display.secondaryValues) {
+                const bool showValue = gesture == Gesture::Turn || display.secondaryValues;
+                const auto rotation =
+                    gesture == Gesture::Press ? Display::Rotation::Numbers : display.rotation;
+                if (showValue && rotation != Display::Rotation::Numbers)
+                    addBar(cell, gesture == Gesture::Turn ? "turnBar" : "shiftBar",
+                           quantity->getScaledValue(), report.faces[position].hasDetent);
+                if (showValue && rotation != Display::Rotation::Bars) {
                     value = quantity->getDisplayValueString();
                     if (!dynamic_cast<rack::engine::SwitchQuantity*>(quantity))
                         value = mft::displayReading(std::move(value), display.decimals);

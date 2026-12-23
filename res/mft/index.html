@@ -6,8 +6,9 @@
 <style>
     * { box-sizing: border-box }
     body {
+        --turn: #0072b4;
+        --shift: #b04f00;
         --gap: max(3px, .9vmin);
-        --value: max(17px, min(4.95vw, 5.25dvh));
         margin: 0;
         height: 100vh;
         height: 100dvh;
@@ -18,24 +19,29 @@
         gap: var(--gap);
         background: #08090b;
         color: white;
-        font: 550 max(12px, min(3.44vw, 3.3dvh))/1.12 system-ui, sans-serif;
+        font: 550 1rem/1.12 system-ui, sans-serif;
         font-variant-numeric: tabular-nums;
     }
     .caps { text-transform: uppercase }
-    header[hidden] { display: none }
-    header { display: flex; align-items: center; gap: 1.6vmin; padding: 0 1vmin; height: max(30px, 6dvh) }
-    strong, output { font-size: var(--value); font-weight: 720; letter-spacing: -.04em }
-    aside { margin-left: auto; display: flex; gap: 3vmin }
+    header:not([hidden]) {
+        display: flex;
+        align-items: center;
+        gap: 1.6vmin;
+        padding: 0 1vmin;
+        font-size: min(4.4vw, max(16px, 5dvh));
+        line-height: 1.35;
+    }
+    strong { font-weight: 720; letter-spacing: -.04em }
+    aside:not([hidden]) { margin-left: auto; display: flex; gap: 3vmin }
     main {
         flex: 1;
         min-height: 0;
         display: grid;
-        grid-template: repeat(4, 1fr) / repeat(4, 1fr);
+        grid-template: repeat(4, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr));
         gap: var(--gap);
     }
     article {
-        min-width: 0;
-        min-height: 0;
+        padding: .5vmin;
         background: #1c1e22;
         border-radius: 1vmin;
         display: flex;
@@ -44,7 +50,10 @@
         text-align: center;
         overflow: auto;
         overflow-wrap: anywhere;
-        gap: .8vmin;
+        gap: .1em;
+        font-weight: 650;
+        line-height: 1.1;
+        letter-spacing: -.025em;
     }
     .strip { position: relative; padding-bottom: max(4px, 1.25vmin) }
     .strip::after {
@@ -59,27 +68,51 @@
     }
     article:empty { background: #111317 }
     article > * { flex: none }
-    .module { color: #e1e3e7 }
-    b { font-weight: 650 }
-    output, footer { line-height: 1.1 }
-    footer { color: #f3f4f6; min-height: 1.1em }
+    .bar {
+        position: relative;
+        display: flex;
+        flex: 1 0 auto;
+        flex-wrap: wrap;
+        align-content: center;
+        justify-content: space-around;
+        column-gap: .35em;
+        padding: .08em .12em;
+        border-radius: .6vmin;
+        --fill: var(--turn);
+        background: linear-gradient(to right, transparent var(--start),
+            var(--fill) var(--start) var(--end), transparent var(--end));
+    }
+    .bar > * { flex: none; max-width: 100% }
+    @media (max-aspect-ratio: 1/1) {
+        .bar { flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: center }
+    }
+    .bar.shift { --fill: var(--shift) }
+    .bar.detent::after {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 50%;
+        width: 2px;
+        transform: translateX(-50%);
+        background: linear-gradient(currentColor 10%, transparent 10% 90%, currentColor 90%);
+    }
+    .fitting article { overflow-wrap: normal; padding-inline: calc(.5vmin + 1px) }
+    .fitting output span { display: none }
+    .fitting output::before { content: var(--sample) }
     em, p { color: #ffce85; font-style: normal }
-    p { grid-area: 1 / 1 / -1 / -1; margin: auto; font-size: var(--value) }
-    .light { background: #e4e6ea; color: #141518 }
+    p { grid-area: 1 / 1 / -1 / -1; margin: auto; font-size: max(17px, min(4.95vw, 5.25dvh)) }
+    .light {
+        --turn: #0093d6;
+        --shift: #db7200;
+        background: #e4e6ea;
+        color: #141518;
+    }
     .light article { background: white }
     .light article:empty { background: #d6d9df }
-    .light .module, .light footer { color: #353940 }
     .light em, .light p { color: #893600 }
+    .module { display: block }
     @media (min-aspect-ratio: 6/5) {
+        .module { display: inline }
         .module:not(:last-child)::after { content: " · " }
-    }
-    @media (max-aspect-ratio: 6/5) {
-        .module { display: block }
-        article { gap: 1.8vmin }
-    }
-    @media (max-height: 500px) and (orientation: landscape) {
-        body { font-size: max(11px, 3.25dvh); --value: max(16px, 5.2dvh) }
-        article { gap: .42vmin }
     }
 </style>
 <header hidden>MFT <strong></strong><aside><span>● Press</span><span>⇧ Shift</span></aside></header>
@@ -112,37 +145,79 @@
         223 df6 8fb 99f 86f 444 777 dff 900 300 2c0 040 b40 430 b60 410
     `.trim().split(/\s+/)
 
-    function cell({Turn, Shift, Press, color}, format) {
+    function cell({Turn, Shift, Press, color, turnBar, shiftBar, detent}, format, layout) {
         const item = document.createElement('article')
-        if (!Turn && !Shift && !Press) return item
+        layout.push(color !== undefined)
         if (color !== undefined) {
             item.className = 'strip'
             item.style.setProperty('--strip', '#' + colors[color])
         }
-        if (Turn) {
-            const [module, parameter, value, warning] = format(Turn)
+        for (const [mapping, symbol, bar] of [[Turn, '', turnBar], [Press, '●'], [Shift, '⇧', shiftBar]]) {
+            if (!mapping) continue
+            const [name, label, value, unit, warning] = format(mapping)
+            const module = symbol && label && mapping[0] === Turn?.[0] ? '' : name
             const title = document.createElement('div')
-            const name = line('span', module)
-            name.className = 'module'
-            if (module) title.append(name)
-            if (parameter) title.append(line('b', parameter))
-            item.append(title, line('output', value))
+            if (symbol) {
+                const target = module && label ? module + ' · ' + label : label || module
+                title.textContent = symbol + '\u00a0' + target
+            } else {
+                if (module) {
+                    const span = line('span', module)
+                    span.className = 'module'
+                    title.append(span)
+                }
+                if (label) title.append(line('span', label))
+            }
+
+            // Only the presence of a reading or bar affects sizing, never its live value.
+            layout.push([symbol, module, label, !!value, unit, warning, bar !== undefined])
+            let row = item
+            if (bar !== undefined) {
+                row = document.createElement('section')
+                row.className = 'bar'
+                if (mapping === Shift) row.classList.add('shift')
+                if (detent) row.classList.add('detent')
+                const origin = detent ? 50 : 0
+                const end = origin + bar * (100 - origin)
+                row.style.setProperty('--start', Math.min(origin, end) + '%')
+                row.style.setProperty('--end', Math.max(origin, end) + '%')
+                item.append(row)
+            }
+            if (title.hasChildNodes()) row.append(title)
+            if (value || unit) {
+                const output = document.createElement('output')
+                output.append(line('span', value), unit)
+                if (symbol && bar === undefined) title.append(' ', output)
+                else row.append(output)
+            }
             if (warning) item.append(line('em', warning))
         }
-        const details = document.createElement('footer')
-        for (const [symbol, mapping] of [['●', Press], ['⇧', Shift]]) {
-            if (!mapping) continue
-            const [name, label, value, warning] = format(mapping)
-            const target = name && label && mapping[0] !== Turn?.[0] ? name + ' · ' + label : label || name
-            details.append(line('div', symbol + ' ' + target + (value ? ' ' + value : '')))
-            if (warning) details.append(line('em', warning))
-        }
-        item.append(details)
         return item
     }
 
-    let visibleBank
-    function render({bank, cells, status, light, topBar, caps, lengths = []}) {
+    function fit() {
+        if (!visibleBank) return
+        grid.classList.add('fitting')
+        let low = 11
+        const items = Array.from(grid.querySelectorAll('article, article > *, .bar > *'))
+        let high = items[0].clientHeight
+        while (low < high) {
+            const size = Math.ceil((low + high) / 2)
+            grid.style.fontSize = size + 'px'
+            const fits = items.every(item =>
+                item.scrollWidth <= item.clientWidth &&
+                (item.tagName !== 'ARTICLE' || item.scrollHeight <= item.clientHeight))
+            if (fits) low = size
+            else high = size - 1
+        }
+        grid.style.fontSize = low + 'px'
+        grid.classList.remove('fitting')
+    }
+
+    let visibleBank, visibleLayout
+    new ResizeObserver(fit).observe(grid)
+
+    function render({bank, cells, status, light, topBar, hideSecondary, caps, lengths = []}) {
         function field(text, index) {
             if (caps) text = text.toUpperCase()
             return lengths[index] ? Array.from(text).slice(0, lengths[index]).join('') : text
@@ -151,25 +226,35 @@
             const suffix = unit.trimStart()
             const space = unit.slice(0, unit.length - suffix.length)
             return [field(name, 0), field(label, 1),
-                    field(value, 2) + space + field(suffix, 3), warning]
+                    field(value, 2), space + field(suffix, 3), warning]
         }
         document.body.classList.toggle("caps", !!caps)
         document.title = bank ? "MFT · Bank " + bank : "MFT · " + status
         document.querySelector("header").hidden = !topBar
+        document.querySelector('aside').hidden = !!hideSecondary
         document.body.classList.toggle("light", !!light)
         document.querySelector('strong').textContent = bank ? 'Bank ' + bank : ''
+        const layout = [bank, caps, lengths[2]]
         if (bank && bank === visibleBank) {
             cells.forEach((data, i) => {
                 const current = grid.children[i]
-                const next = cell(data, format)
+                const next = cell(data, format, layout)
                 if (current.isEqualNode(next)) return
                 const offset = current.scrollTop
                 current.replaceWith(next)
                 if (offset) next.scrollTop = offset
             })
-        } else if (bank) grid.replaceChildren(...cells.map(data => cell(data, format)))
+        } else if (bank) grid.replaceChildren(...cells.map(data => cell(data, format, layout)))
         else grid.replaceChildren(line('p', status))
         visibleBank = bank
+        const nextLayout = JSON.stringify(layout)
+        if (nextLayout !== visibleLayout) {
+            visibleLayout = nextLayout
+            // Measure a signed reading beside the real unit, independent of the current knob position.
+            const sample = '−' + '0'.repeat((lengths[2] || 6) - 1)
+            grid.style.setProperty('--sample', '"' + sample + '"')
+            fit()
+        }
     }
 
     function connect() {
@@ -193,6 +278,13 @@
         stream.onerror = lost
         alive()
     }
+    document.addEventListener('click', () => {
+        if (!document.fullscreenEnabled) return
+        const toggle = document.fullscreenElement
+            ? document.exitFullscreen()
+            : document.documentElement.requestFullscreen()
+        toggle.catch(console.warn)
+    })
     connect()
 </script>
 </html>

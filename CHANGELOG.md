@@ -11,6 +11,8 @@ Release date:
     - Polytail (Each note takes its own tail so releases ring out; pitch and eight CV lanes travel
       with their notes)
     - Spreader (One input spread across up to sixteen channels between two bounds)
+    - MFT + expanders (Two-way MIDI Fighter Twister mapping, per-gesture CV outputs and an
+      optional 4×4 phone display)
   - The plugin license changed from BSD-3-Clause to GPL-3.0-or-later.
   - Connected expanders are visually seamless.
   - Save an Expandable together with its Expanders as the default to restore the entire chain when

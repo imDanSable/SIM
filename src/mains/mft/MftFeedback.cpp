@@ -187,6 +187,9 @@ void Mft::service(double now)
     }
     scanPorts(now);
     if (!session_.load()) readTwister();
+    const int confirmed = statusContext().active.bank;
+    if (bankSwitches_.samplePresses(confirmed, [this](int bank) { selectBank(bank); }))
+        bankSwitches_.show(confirmed);
     for (auto mapped = input_.edit.load().slots(); mapped; mapped &= mapped - 1) {
         const int index = std::countr_zero(mapped);
         for (auto banks = banksBySlot_[index]; banks; banks &= banks - 1) {
@@ -204,6 +207,7 @@ void Mft::service(double now)
     else if (report.bank >= 0 || report.bankCommand >= 0) {
         if (report.choiceRevision != latestChoice_ || input_.overrun.load() == report.session)
             return;
+        if (report.bankPress >= 0 && selectBank(report.bankPress)) return;
         message.setStatus(0xb);
         if (report.bankCommand >= 0) {
             if (sentChoice_.load() == report.choiceId()) return;

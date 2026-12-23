@@ -51,9 +51,7 @@ Groover::Groover() : Main<Groover>(kNodeIdentity), frame_(std::make_unique<groov
             PARAM_SELECT + layer, 0.0F, 1.0F, layer == pickedLayer ? 1.0F : 0.0F,
             "Select channel " + std::to_string(layer + 1), {"Off", "On"});
         select->description = "Show this channel's settings";
-        select->snapEnabled = false;
-        select->resetEnabled = false;
-        select->randomizeEnabled = false;
+        helper::RadioSwitches::configure(*select);
         const int at = layer * PARAMS_LEN;
         auto* density = configParam<LiveQuantity>(at + PARAM_DENSITY, 0.0F, 1.0F, 1.0F, "Density",
                                                   "%", 0.0F, 100.0F);
@@ -393,7 +391,7 @@ void Groover::dataFromJson(json_t* root)
     rankReroll = static_cast<RankReroll>(
         savedInt(root, "rankReroll", 0, 2, static_cast<int>(RankReroll::Replay)));
     pickedLayer = savedInt(root, "displayChannel", 0, kMaxVoices - 1, pickedLayer);
-    syncLayerButtons();
+    layerSwitches_.show(pickedLayer);
     flapOpen = savedBool(root, "flapOpen", flapOpen);
     pickerOpen = savedBool(root, "pickerOpen", pickerOpen);
     multiViews_ = savedInt(root, "gridViews", 0, (1 << kPatternViews) - 1, kDefaultMulti);

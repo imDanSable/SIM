@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../helpers/Latest.hpp"
+#include "../../helpers/RadioSwitches.hpp"
 #include "../../topology/Connectable.hpp"
 #include "MftAssignment.hpp"
 #include "MftFeedback.hpp"
@@ -39,6 +40,7 @@ class Mft : public Main<Mft> {
    public:
     static constexpr int kPositions = mft::TwisterLayout::kPositions;
     static constexpr int kBanks = mft::TwisterLayout::kBanks;
+    enum ParamId { PARAM_BANK, PARAMS_LEN = PARAM_BANK + kBanks };
     enum class Gesture { Turn, Shifted, Press };
     static constexpr std::array kGestureLabels{"Turn", "Shift", "Press"};
     enum class State : uint8_t {
@@ -135,6 +137,8 @@ class Mft : public Main<Mft> {
             if (conflict || (moduleId >= 0 && !playable(state))) return Look::Error;
             return moduleId >= 0 || (bank < 0 && saved) ? Look::Good : Look::Off;
         }
+        bool cannotMap() const
+        { return bank >= 0 && !playable(state) && look() == Look::Off; }
     };
 
     Mft();
@@ -151,7 +155,10 @@ class Mft : public Main<Mft> {
     Advance advance = Advance::SkipAssigned;
     struct Display {
         enum class Labels { Both, Module, Parameter };
+        enum class Rotation { Numbers, Bars, Both };
         Labels labels = Labels::Both;
+        Rotation rotation = Rotation::Numbers;
+        bool secondaryAssignments = true;
         bool units = true;
         bool secondaryValues = false;
         bool light = false;
@@ -162,8 +169,12 @@ class Mft : public Main<Mft> {
         static constexpr int kMaxLength = 8;
         static constexpr int kMaxDecimals = 3;
         json_t* lengthsJson() const;
+        json_t* toJson() const;
+        static Display fromJson(const json_t* options);
         std::array<int, 4> lengths{};
-    } display;
+    };
+    static Display defaultDisplay;
+    Display display = defaultDisplay;
     struct Network {
         std::string ip = "127.0.0.1";
         std::string port;
@@ -176,6 +187,8 @@ class Mft : public Main<Mft> {
     std::string displayFrame() const;
     void selectPort(rack::midi::Port& port, mft::SavedPort selection);
     bool selectBank(int bank);
+    bool canLearnTarget(const rack::engine::Module* target, Gesture gesture) const
+    { return target != this || gesture == Gesture::Press; }
     void readTwister();
     Status status(int position = 0, int bank = -1, Gesture gesture = Gesture::Turn) const;
     MftAssignment::Result learn(int64_t moduleId,
@@ -206,6 +219,7 @@ class Mft : public Main<Mft> {
         unsigned revision{};
         mft::TwisterAddress address;
         bool toggle{};
+        int8_t targetBank = -1;
     };
     struct Slot {
         MftAssignment assignment;
@@ -298,6 +312,7 @@ class Mft : public Main<Mft> {
         mft::TwisterRequest request;
         uint8_t bankCount{};
         uint8_t systemChannel{};
+        int8_t bankPress = -1;
         unsigned choiceRevision{};
         unsigned bankRevision{};
         unsigned moving{};
@@ -368,6 +383,7 @@ class Mft : public Main<Mft> {
     };
     std::array<Sent, kSlots> sent_{};
     int lastBank_{};
+    helper::RadioSwitches bankSwitches_{*this, PARAM_BANK, kBanks};
     double nextScan_{};
     unsigned latestChoice_{};
     unsigned nextSession_{};

@@ -137,15 +137,7 @@ json_t* Mft::dataToJson()
                            restore_ ? portJson(restore_->output) : output_.save());
     json_object_set_new(data, "bank", json_integer(restore_ ? restore_->bank : lastBank_));
     json_object_set_new(data, "advance", json_integer(static_cast<int>(advance)));
-    json_object_set_new(
-        data, "display",
-        json_pack("{s:i,s:b,s:b,s:b,s:b,s:b,s:b}", "labels", static_cast<int>(display.labels),
-                  "units", display.units, "secondaryValues", display.secondaryValues, "light",
-                  display.light, "knobColor", display.knobColor, "topBar", display.topBar, "caps",
-                  display.caps));
-    auto* options = json_object_get(data, "display");
-    json_object_set_new(options, "decimals", json_integer(display.decimals));
-    json_object_set_new(options, "lengths", display.lengthsJson());
+    json_object_set_new(data, "display", display.toJson());
     json_object_set_new(data, "network",
                         json_pack("{s:s,s:s,s:b}", "ip", network.ip.c_str(), "port",
                                   network.port.c_str(), "enabled", network.enabled));
@@ -185,28 +177,7 @@ void Mft::dataFromJson(json_t* data)
                       mode <= static_cast<int>(Advance::OverwriteAssigned)
                   ? static_cast<Advance>(mode)
                   : Advance::SkipAssigned;
-    display = {};
-    if (const auto* options = json_object_get(data, "display")) {
-        const auto labels = json_integer_value(json_object_get(options, "labels"));
-        if (labels >= 0 && labels <= static_cast<int>(Display::Labels::Parameter))
-            display.labels = static_cast<Display::Labels>(labels);
-        auto* decimals = json_object_get(options, "decimals");
-        const auto digits = json_integer_value(decimals);
-        if (json_is_integer(decimals) && digits >= -1 && digits <= Display::kMaxDecimals)
-            display.decimals = digits;
-        const auto* lengths = json_object_get(options, "lengths");
-        for (size_t i = 0; i < display.lengths.size(); ++i) {
-            const auto length = json_integer_value(json_array_get(lengths, i));
-            if (length > 0 && length <= Display::kMaxLength) display.lengths[i] = length;
-        }
-        display.units = !json_is_false(json_object_get(options, "units"));
-        display.secondaryValues = json_is_true(json_object_get(options, "secondaryValues"));
-        display.light = json_is_true(json_object_get(options, "light"));
-        auto* color = json_object_get(options, "knobColor");
-        display.knobColor = json_is_true(color ? color : json_object_get(options, "detent"));
-        display.topBar = json_is_true(json_object_get(options, "topBar"));
-        display.caps = json_is_true(json_object_get(options, "caps"));
-    }
+    display = Display::fromJson(json_object_get(data, "display"));
     saved.input = savedPort(json_object_get(data, "input"));
     saved.output = savedPort(json_object_get(data, "output"));
     std::array<uint64_t, kBanks> seen{};
@@ -323,6 +294,7 @@ Mft::Status Mft::status(const StatusContext& context, int position, int bank, Ge
 void Mft::readPanel(mft::Panel& panel) const
 {
     const auto context = statusContext();
+    panel.banks = {context.active.bank, context.active.bankCount};
     for (int position = 0; position < kPositions; ++position) {
         auto& pad = panel.pads[position];
         pad.face =
@@ -380,6 +352,7 @@ MftAssignment::Result Mft::learn(int64_t moduleId,
 
 MftAssignment::Result Mft::assign(const SavedMapping& map, bool takeOver)
 {
+    if (map.moduleId == id && !isPress(map.index)) return MftAssignment::Result::InvalidTarget;
     auto& slot = slots_[map.bank][map.index];
     auto label = string::f("MFT · Bank %d · Knob %d · %s", map.bank + 1, map.index % kPositions + 1,
                            kGestureLabels[static_cast<int>(gestureOf(map.index))]);
@@ -392,7 +365,8 @@ MftAssignment::Result Mft::assign(const SavedMapping& map, bool takeOver)
         banksBySlot_[map.index] |= 1U << map.bank;
         auto& positions = isPress(map.index) ? edit.pressPositions : edit.turnPositions;
         positions |= 1U << (map.index % kPositions);
-        slot.binding.store({++edit.revision, map.address, map.toggle});
+        const int8_t targetBank = map.moduleId == id ? map.paramId - PARAM_BANK : -1;
+        slot.binding.store({++edit.revision, map.address, map.toggle, targetBank});
     }
     edit.learning = false;
     input_.edit.store(edit);
@@ -662,6 +636,10 @@ void Mft::routeBank(bool entered)
                 route.state = State::Changed;
             route.revision = binding.revision;
             route.feedbackValue.reset();
+            if (binding.targetBank >= 0 && route.state == State::Toggle) {
+                route.feedbackValue = binding.targetBank == bank ? 127 : 0;
+                ++route.update;
+            }
             refresh_ |= 1ULL << i;
             if (press)
                 held_ &= ~(1ULL << i);
@@ -673,7 +651,7 @@ void Mft::routeBank(bool entered)
             else
                 feedback_[position].forgetRing(gesture == Gesture::Shifted);
         }
-        if (binding.revision &&
+        if (binding.revision && binding.targetBank < 0 &&
             ((!press && route.state == State::Ready) || route.state == State::Toggle))
             active_ |= 1ULL << i;
     }
@@ -684,20 +662,30 @@ void Mft::writePress(int index, uint8_t value)
 {
     const auto bit = 1ULL << index;
     const bool down = value == 127;
-    const auto& route = playing_.routes[index];
+    auto& route = playing_.routes[index];
     const bool toggle = isToggle(route.state);
     const auto& slot = slots_[playing_.bank][index];
+    if (!toggle && down == bool(held_ & bit)) return;
+    const auto binding = slot.binding.load();
+    if (binding.revision != route.revision || session_.load() != playing_.session) return;
+    if (!toggle) held_ ^= bit;
+    if (binding.targetBank >= 0) {
+        if (!slot.assignment.target()) return;
+        const bool pick =
+            down && binding.targetBank < playing_.bankCount && binding.targetBank != playing_.bank;
+        const bool correct = route.feedbackValue && *route.feedbackValue != value;
+        if (pick) playing_.bankPress = binding.targetBank;
+        if (correct) ++route.update;
+        if (pick || correct) reports_.publish(playing_);
+        return;
+    }
+
     const float endpoint = down ? 1.F : 0.F;
     if (toggle) {
         refresh_ |= active_ & bit;
         if (slot.assignment.read() == endpoint) return;
     }
-    else if (down == bool(held_ & bit))
-        return;
-    if (slot.binding.load().revision != route.revision || session_.load() != playing_.session)
-        return;
     slot.assignment.write(endpoint);
-    if (!toggle) held_ ^= bit;
 }
 
 bool Mft::activate(int bank, bool physical, uint8_t value)
@@ -716,6 +704,7 @@ bool Mft::activate(int bank, bool physical, uint8_t value)
         return false;
     }
     playing_.bankCommand = -1;
+    playing_.bankPress = -1;
     active_ = refresh_ = 0;
     ++playing_.bankRevision;
     if (value != 127 || (physical && ambiguousActivation(layout, playing_.bank, bank))) {

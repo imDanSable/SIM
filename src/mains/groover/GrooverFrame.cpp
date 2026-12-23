@@ -682,32 +682,21 @@ Groover::~Groover() = default;
 groover::DisplayFrame& Groover::frame()
 { return *frame_; }
 
-void Groover::syncLayerButtons(helper::VoiceMask presses, double now)
+void Groover::pressLayer(int layer, int voices, double now)
 {
-    const int voices = displayVoices();
-    for (int layer : presses) {
-        if (layer < voices) { pickedLayer = layer; }
-        else {
-            refusedAt_[static_cast<std::size_t>(layer)] = now;
-        }
-    }
-    for (int layer = 0; layer < kMaxVoices; ++layer) {
-        params[PARAM_SELECT + layer].setValue(layer == pickedLayer ? 1.0F : 0.0F);
+    if (layer < voices) { pickedLayer = layer; }
+    else {
+        refusedAt_[static_cast<std::size_t>(layer)] = now;
     }
 }
 
 void Groover::followLayerButtons(double now)
 {
-    helper::VoiceMask down;
-    bool changed = false;
-    for (int layer = 0; layer < kMaxVoices; ++layer) {
-        const float value = params[PARAM_SELECT + layer].getValue();
-        if (value > 0.5F) { down |= helper::VoiceMask::of(layer); }
-        if (value != (layer == pickedLayer ? 1.0F : 0.0F)) { changed = true; }
+    const int voices = displayVoices();
+    if (layerSwitches_.samplePresses(pickedLayer,
+                                     [&](int layer) { pressLayer(layer, voices, now); })) {
+        layerSwitches_.show(pickedLayer);
     }
-    const auto presses = down.without(heldLayers_ | helper::VoiceMask::of(pickedLayer));
-    heldLayers_ = down;
-    if (changed) { syncLayerButtons(presses, now); }
 }
 
 bool Groover::layerBlinking(int layer, double now) const

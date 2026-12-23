@@ -7,6 +7,10 @@ namespace mft {
 inline constexpr std::array kGestures{Mft::Gesture::Turn, Mft::Gesture::Shifted,
                                       Mft::Gesture::Press};
 
+constexpr float kMiddle = 11.5F;
+
+enum class Glyph { Shift, ShiftLock, Latched, Momentary, UnknownPress };
+
 struct Pad {
     using Gesture = Mft::Gesture;
     std::optional<ControlFace> face;
@@ -15,22 +19,53 @@ struct Pad {
     const Mft::Status& operator[](Gesture gesture) const
     { return rows[static_cast<int>(gesture)]; }
 
-    std::optional<Gesture> secondary() const
+    Gesture secondary() const
     {
         if (face) return face->isShiftSwitch() ? Gesture::Shifted : Gesture::Press;
         const bool shift = (*this)[Gesture::Shifted].look() != Mft::Look::Off;
         const bool press = (*this)[Gesture::Press].look() != Mft::Look::Off;
-        if (shift == press) return std::nullopt;
-        return shift ? Gesture::Shifted : Gesture::Press;
+        return shift && !press ? Gesture::Shifted : Gesture::Press;
     }
 
-    Gesture gestureForHalf(bool right, Gesture selected) const
-    { return right ? secondary().value_or(selected) : Gesture::Turn; }
+    Gesture shownSecondary(Gesture selected) const
+    {
+        const bool mapped = (*this)[selected].look() != Mft::Look::Off;
+        return selected != Gesture::Turn && mapped ? selected : secondary();
+    }
+
+    Gesture reselect(Gesture selected, uint64_t visit) const
+    {
+        if (selected == Gesture::Turn) return selected;
+        return (*this)[selected].bankVisit == visit ? shownSecondary(selected) : secondary();
+    }
+
+    Gesture gestureAt(rack::math::Vec fromCentre) const
+    { return fromCentre.norm() < kMiddle ? secondary() : Gesture::Turn; }
+
+    Gesture rowGesture(bool other, Gesture selected) const
+    { return other ? shownSecondary(selected) : Gesture::Turn; }
+
+    Glyph glyph(Gesture gesture) const
+    {
+        const auto action = face ? face->switchAction : SwitchAction{};
+        if (gesture == Gesture::Shifted)
+            return action == SwitchAction::ShiftToggle ? Glyph::ShiftLock : Glyph::Shift;
+        if (!face || face->isShiftSwitch()) return Glyph::UnknownPress;
+        return action == SwitchAction::CcToggle ? Glyph::Latched : Glyph::Momentary;
+    }
+
+    bool hasDetent() const
+    { return face && face->hasDetent; }
 };
 
 struct Panel {
     using Gesture = Mft::Gesture;
     std::array<Pad, Mft::kPositions> pads{};
+
+    struct Banks {
+        int active = -1;
+        int count{};
+    } banks;
 
     int nextFree(int position, Gesture gesture) const
     {
