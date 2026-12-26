@@ -249,7 +249,7 @@ void mark(NVGcontext* vg, const mft::Pad& pad, Gesture gesture, NVGcolor ink, Mf
         nvgStrokeWidth(vg, mapped ? 2.8F : 1.6F);
         nvgStroke(vg);
     };
-    const auto glyph = pad.glyph(gesture);
+    const auto glyph = mft::glyph(gesture, pad.face);
     const bool lock = glyph == mft::Glyph::ShiftLock;
     switch (glyph) {
         case mft::Glyph::Shift:
@@ -813,10 +813,22 @@ struct MftWidget : ThemedModuleWidget {
                     m->display.rotation = static_cast<Mft::Display::Rotation>(mode);
                 }));
             options->addChild(createBoolPtrMenuItem("Units", "", &m->display.units));
-            options->addChild(createBoolPtrMenuItem("Press and shift assignments", "",
-                                                    &m->display.secondaryAssignments));
-            options->addChild(
-                createBoolPtrMenuItem("Press and shift values", "", &m->display.secondaryValues));
+            options->addChild(createSubmenuItem("Press and shift", "", [m](ui::Menu* submenu) {
+                auto& display = m->display;
+                auto* glyphs = createBoolPtrMenuItem("Glyphs", "", &display.secondaryGlyphs);
+                glyphs->disabled = !display.showSecondary();
+                const auto addField = [&](const char* label, bool* field) {
+                    submenu->addChild(createCheckMenuItem(
+                        label, "", [field] { return *field; },
+                        [m, glyphs, field] {
+                            *field = !*field;
+                            glyphs->disabled = !m->display.showSecondary();
+                        }));
+                };
+                addField("Labels", &display.secondaryLabels);
+                addField("Values", &display.secondaryValues);
+                submenu->addChild(glyphs);
+            }));
             options->addChild(createBoolPtrMenuItem("Knob colour", "", &m->display.knobColor));
             options->addChild(createBoolPtrMenuItem("Top bar", "", &m->display.topBar));
             options->addChild(createSubmenuItem("Truncate", "", [m](ui::Menu* limits) {

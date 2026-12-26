@@ -53,7 +53,14 @@ float addCv(float value, float volts, const CvRoute& route) noexcept
 void GrooverObservation::bindMembers(std::span<Connectable* const> left,
                                      std::span<Satellite* const> seated) noexcept
 {
-    subx_ = left.empty() ? nullptr : static_cast<SubX*>(left.front());
+    subx_ = nullptr;
+    choke_ = nullptr;
+    for (Connectable* member : left) {
+        if (member->identity() == NodeIdentity::SubX) { subx_ = static_cast<SubX*>(member); }
+        else {
+            choke_ = static_cast<GrooverChoke*>(member);
+        }
+    }
     cvConnected_ = {};
     grooverChannels_ = {};
     for (Satellite* satellite : seated) {

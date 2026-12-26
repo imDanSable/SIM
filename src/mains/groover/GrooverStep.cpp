@@ -28,6 +28,7 @@ void Groover::adoptStructure() noexcept
     voiceCount_ = voices;
     pending_ &= helper::VoiceMask::first(voices);
     gates_ &= helper::VoiceMask::first(voices);
+    fading_ &= helper::VoiceMask::first(observation_.chokes() ? voices : 0);
     observation_.publishChannels(voices, gates_);
 }
 
@@ -148,6 +149,7 @@ void Groover::composeQueued() noexcept
         due_ = now_;
         fit(v);
     }
+    if (pending_.any() && observation_.chokes()) { due_ = now_ + 1; }
 }
 
 void Groover::fit(int v) noexcept
@@ -179,7 +181,25 @@ void Groover::seek(int v) noexcept
         begin);
 }
 
-void Groover::startSlot(int v, Voice& voice, int slot) noexcept
+[[gnu::always_inline]] inline Groover::Ring Groover::sound(int v, Voice& voice, int slot) noexcept
+{
+    const groover::Pattern& p = voice.pattern;
+    const auto j = static_cast<std::size_t>(slot);
+    const float velocity = p.velocity[j];
+    observation_.publishVelocity(v, velocity);
+    const float duration = p.duration[j];
+    observation_.publishDuration(v, duration);
+    ++voice.starts[j];
+    voice.gateAt = now_;
+    if (voice.beatPeriod > 0.0F) {
+        voice.gateEnd = p.end[j] * static_cast<float>(voice.loop.patternLength) -
+                        static_cast<float>(voice.patternBeat);
+    }
+    return {velocity, duration};
+}
+
+template <bool kChokes>
+[[gnu::noinline]] void Groover::startSlot(int v, Voice& voice, int slot) noexcept
 {
     const groover::Pattern& p = voice.pattern;
     const auto j = static_cast<std::size_t>(slot);
@@ -191,13 +211,12 @@ void Groover::startSlot(int v, Voice& voice, int slot) noexcept
         return;
     }
     if (silencedVoices_.has(v)) { return; }
-    observation_.publishVelocity(v, p.velocity[j]);
-    observation_.publishDuration(v, p.duration[j]);
-    ++voice.starts[j];
-    voice.gateAt = now_;
-    if (voice.beatPeriod > 0.0F) {
-        voice.gateEnd = p.end[j] * static_cast<float>(voice.loop.patternLength) -
-                        static_cast<float>(voice.patternBeat);
+    if constexpr (kChokes) {
+        struck_ |= helper::VoiceMask::of(v);
+        struckSlots_[static_cast<std::size_t>(v)] = slot;
+    }
+    else {
+        sound(v, voice, slot);
     }
 }
 
@@ -222,7 +241,8 @@ std::int64_t Groover::reach(const Voice& voice, float x) noexcept
     return voice.beatAt + elapsed;
 }
 
-bool Groover::play(int v) noexcept
+template <bool kChokes>
+[[gnu::noinline]] bool Groover::play(int v) noexcept
 {
     Voice& voice = voices_[static_cast<std::size_t>(v)];
     if (voice.loopBeat < 0) { return false; }
@@ -238,7 +258,7 @@ bool Groover::play(int v) noexcept
                 due_ = std::min(due_, reach(voice, start));
                 break;
             }
-            startSlot(v, voice, voice.cursor++);
+            startSlot<kChokes>(v, voice, voice.cursor++);
         }
     }
     const bool started = voice.gateAt == now_;
@@ -247,13 +267,68 @@ bool Groover::play(int v) noexcept
     return high;
 }
 
+helper::VoiceMask Groover::choke(helper::VoiceMask high) noexcept
+{
+    helper::VoiceMask choked;
+    for (const int v : struck_) {
+        if (!choked.has(v)) { choked |= observation_.chokeTargets(v); }
+    }
+    choked &= helper::VoiceMask::first(voiceCount_);
+    const auto sounding = struck_.without(choked);
+    struck_ = {};
+    for (const int v : sounding) {
+        const auto i = static_cast<std::size_t>(v);
+        rings_[i] = sound(v, voices_[i], struckSlots_[i]);
+    }
+    if (sounding.any()) { due_ = now_ + 1; }
+    for (const int v : choked) {
+        voices_[static_cast<std::size_t>(v)].gateEnd = 0.0F;
+    }
+    if (choked.any()) { fadeStep_ = observation_.fadeStep(); }
+    fading_ = (fading_ | choked).without(sounding);
+    voicesDue_ = due_;
+    fade();
+    return (high | sounding).without(choked);
+}
+
+void Groover::fade() noexcept
+{
+    const auto fall = [step = fadeStep_](float& volts) {
+        if (volts <= 0.0F) { return false; }
+        volts = std::max(volts - step, 0.0F);
+        return true;
+    };
+    for (const int v : fading_) {
+        Ring& ring = rings_[static_cast<std::size_t>(v)];
+        if (fall(ring.velocity)) { observation_.publishVelocity(v, ring.velocity); }
+        if (fall(ring.duration)) { observation_.publishDuration(v, ring.duration); }
+        if (ring.velocity <= 0.0F && ring.duration <= 0.0F) {
+            fading_ = fading_.without(helper::VoiceMask::of(v));
+        }
+    }
+    due_ = fading_.any() ? kFading : voicesDue_;
+}
+
 void Groover::playDue() noexcept
+{
+    if (!observation_.chokes()) { playVoices<false>(); }
+    else if (due_ == kFading && now_ < voicesDue_) {
+        fade();
+    }
+    else {
+        playVoices<true>();
+    }
+}
+
+template <bool kChokes>
+void Groover::playVoices() noexcept
 {
     due_ = kNever;
     helper::VoiceMask high;
     for (int v = 0; v < voiceCount_; ++v) {
-        if (play(v)) { high |= helper::VoiceMask::of(v); }
+        if (play<kChokes>(v)) { high |= helper::VoiceMask::of(v); }
     }
+    if constexpr (kChokes) { high = choke(high); }
     const auto moved = high ^ gates_;
     gates_ = high;
     for (const int v : moved) {

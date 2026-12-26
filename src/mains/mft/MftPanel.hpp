@@ -11,6 +11,15 @@ constexpr float kMiddle = 11.5F;
 
 enum class Glyph { Shift, ShiftLock, Latched, Momentary, UnknownPress };
 
+inline Glyph glyph(Mft::Gesture gesture, const std::optional<ControlFace>& face)
+{
+    const auto action = face ? face->switchAction : SwitchAction{};
+    if (gesture == Mft::Gesture::Shifted)
+        return action == SwitchAction::ShiftToggle ? Glyph::ShiftLock : Glyph::Shift;
+    if (!face || face->isShiftSwitch()) return Glyph::UnknownPress;
+    return action == SwitchAction::CcToggle ? Glyph::Latched : Glyph::Momentary;
+}
+
 struct Pad {
     using Gesture = Mft::Gesture;
     std::optional<ControlFace> face;
@@ -44,15 +53,6 @@ struct Pad {
 
     Gesture rowGesture(bool other, Gesture selected) const
     { return other ? shownSecondary(selected) : Gesture::Turn; }
-
-    Glyph glyph(Gesture gesture) const
-    {
-        const auto action = face ? face->switchAction : SwitchAction{};
-        if (gesture == Gesture::Shifted)
-            return action == SwitchAction::ShiftToggle ? Glyph::ShiftLock : Glyph::Shift;
-        if (!face || face->isShiftSwitch()) return Glyph::UnknownPress;
-        return action == SwitchAction::CcToggle ? Glyph::Latched : Glyph::Momentary;
-    }
 
     bool hasDetent() const
     { return face && face->hasDetent; }

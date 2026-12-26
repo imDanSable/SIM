@@ -125,16 +125,4 @@ void GrooverGroupingWidget::onEnter(const EnterEvent& e)
     OpaqueWidget::onEnter(e);
 }
 
-void GrooverGroupingWidget::onLeave(const LeaveEvent& e)
-{
-    tip_.hide();
-    OpaqueWidget::onLeave(e);
-}
-
-void GrooverGroupingWidget::onHide(const HideEvent& e)
-{
-    tip_.hide();
-    OpaqueWidget::onHide(e);
-}
-
 }  // namespace groover

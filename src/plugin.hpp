@@ -30,4 +30,5 @@ extern Model* modelSpreader;
 extern Model* modelBlank;
 extern Model* modelGroover;
 extern Model* modelSubX;
+extern Model* modelGrooverChoke;
 extern Model* modelGrooverChannel;

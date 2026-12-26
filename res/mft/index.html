@@ -32,7 +32,20 @@
         line-height: 1.35;
     }
     strong { font-weight: 720; letter-spacing: -.04em }
-    aside:not([hidden]) { margin-left: auto; display: flex; gap: 3vmin }
+    aside:not([hidden]) {
+        margin-left: auto;
+        display: grid;
+        grid-template-columns: repeat(4, auto);
+        gap: 0 1.25em;
+        font-size: min(3.75dvh, 2.15vw);
+        white-space: nowrap;
+    }
+    @media (max-width: 680px), (max-aspect-ratio: 6/5) {
+        aside:not([hidden]) { grid-template-columns: repeat(2, auto); font-size: min(3.75dvh, 3.55vw); gap: .1em .68em }
+    }
+    svg { width: 1.13em; height: 1.13em; vertical-align: -.2em; fill: currentColor }
+    .shaft { fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round }
+    .fitting .prefix { white-space: nowrap }
     main {
         flex: 1;
         min-height: 0;
@@ -86,6 +99,7 @@
     @media (max-aspect-ratio: 1/1) {
         .bar { flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: center }
     }
+    .bar:empty { min-height: 1.26em; box-shadow: inset 0 0 0 1px var(--fill) }
     .bar.shift { --fill: var(--shift) }
     .bar.detent::after {
         content: "";
@@ -95,7 +109,7 @@
         transform: translateX(-50%);
         background: linear-gradient(currentColor 10%, transparent 10% 90%, currentColor 90%);
     }
-    .fitting article { overflow-wrap: normal; padding-inline: calc(.5vmin + 1px) }
+    .fitting article { overflow: hidden; overflow-wrap: normal; padding-inline: calc(.5vmin + 1px) }
     .fitting output span { display: none }
     .fitting output::before { content: var(--sample) }
     em, p { color: #ffce85; font-style: normal }
@@ -115,10 +129,51 @@
         .module:not(:last-child)::after { content: " · " }
     }
 </style>
-<header hidden>MFT <strong></strong><aside><span>● Press</span><span>⇧ Shift</span></aside></header>
+<header hidden>MFT <strong></strong>
+    <aside>
+        <span><svg data-glyph="momentary" viewBox="-10 -10 20 20">
+            <path class="shaft" d="M-4.7 -7V2.4A4.7 4.7 0 0 0 4.7 2.4V-2"/>
+            <path d="M.2 -3H9.2L4.7 -8Z"/>
+        </svg> CC hold</span>
+        <span><svg data-glyph="latched" viewBox="-10 -10 20 20">
+            <path class="shaft" d="M0 -7.6V3"/>
+            <path d="M-5 3H5L0 8Z"/>
+        </svg> CC toggle</span>
+        <span><svg data-glyph="shift" viewBox="-12 -13 24 24">
+            <use href="#arc"/>
+            <path d="M-2.45 8V1H-6.15L0 -5.1L6.15 1H2.45V8Z"/>
+        </svg> Shift hold</span>
+        <span><svg data-glyph="shiftLock" viewBox="-12 -13 24 24">
+            <use href="#arc"/>
+            <path d="M-2.45 2.75V1H-6.15L0 -5.1L6.15 1H2.45V2.75Z M-5.5 6.15H5.5V9.25H-5.5Z"/>
+        </svg> Shift toggle</span>
+    </aside>
+</header>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+    <defs>
+        <g id="arc">
+            <path fill="none" stroke="currentColor" stroke-width="2.5"
+                  d="M-9.703 -2.419A10 10 0 0 1 8.619 -5.071"/>
+            <path d="M6.51 -3.83L10.73 -6.31L10.39 -2.05Z"/>
+        </g>
+    </defs>
+</svg>
 <main><p role="status">Connecting…</p></main>
 <script>
     const grid = document.querySelector('main')
+    const glyphs = new Map()
+    for (const icon of document.querySelectorAll('aside svg')) {
+        const glyph = icon.cloneNode(true)
+        glyph.setAttribute('role', 'img')
+        glyph.setAttribute('aria-label', icon.parentNode.textContent.trim())
+        glyphs.set(icon.dataset.glyph, glyph)
+        icon.setAttribute('aria-hidden', 'true')
+    }
+    const unknownPress = line('span', '–')
+    unknownPress.setAttribute('role', 'img')
+    unknownPress.setAttribute('aria-label', 'Unknown press')
+    glyphs.set('unknownPress', unknownPress)
+
     function line(tag, text) {
         const node = document.createElement(tag)
         node.textContent = text
@@ -145,21 +200,32 @@
         223 df6 8fb 99f 86f 444 777 dff 900 300 2c0 040 b40 430 b60 410
     `.trim().split(/\s+/)
 
-    function cell({Turn, Shift, Press, color, turnBar, shiftBar, detent}, format, layout) {
+    function cell({Turn, Shift, Press, pressGlyph, shiftGlyph, color, turnBar, shiftBar, detent}, format, layout) {
         const item = document.createElement('article')
         layout.push(color !== undefined)
         if (color !== undefined) {
             item.className = 'strip'
             item.style.setProperty('--strip', '#' + colors[color])
         }
-        for (const [mapping, symbol, bar] of [[Turn, '', turnBar], [Press, '●'], [Shift, '⇧', shiftBar]]) {
+        for (const [mapping, glyph, bar] of [
+            [Turn, null, turnBar], [Press, pressGlyph], [Shift, shiftGlyph, shiftBar]
+        ]) {
             if (!mapping) continue
+            const secondary = mapping !== Turn
             const [name, label, value, unit, warning] = format(mapping)
-            const module = symbol && label && mapping[0] === Turn?.[0] ? '' : name
+            const module = secondary && label && mapping[0] === Turn?.[0] ? '' : name
             const title = document.createElement('div')
-            if (symbol) {
-                const target = module && label ? module + ' · ' + label : label || module
-                title.textContent = symbol + '\u00a0' + target
+            if (secondary) {
+                const icon = glyphs.get(glyph)
+                const first = module || label
+                if (icon) {
+                    const prefix = document.createElement('span')
+                    prefix.className = 'prefix'
+                    prefix.append(icon.cloneNode(true))
+                    if (first) prefix.append('\u00a0' + first)
+                    title.append(prefix)
+                } else if (first) title.textContent = first
+                if (module && label) title.append(' · ' + label)
             } else {
                 if (module) {
                     const span = line('span', module)
@@ -170,7 +236,7 @@
             }
 
             // Only the presence of a reading or bar affects sizing, never its live value.
-            layout.push([symbol, module, label, !!value, unit, warning, bar !== undefined])
+            layout.push([secondary, glyph, module, label, !!value, unit, warning, bar !== undefined])
             let row = item
             if (bar !== undefined) {
                 row = document.createElement('section')
@@ -187,7 +253,7 @@
             if (value || unit) {
                 const output = document.createElement('output')
                 output.append(line('span', value), unit)
-                if (symbol && bar === undefined) title.append(' ', output)
+                if (secondary && bar === undefined && title.hasChildNodes()) title.append(' ', output)
                 else row.append(output)
             }
             if (warning) item.append(line('em', warning))
@@ -217,7 +283,7 @@
     let visibleBank, visibleLayout
     new ResizeObserver(fit).observe(grid)
 
-    function render({bank, cells, status, light, topBar, hideSecondary, caps, lengths = []}) {
+    function render({bank, cells, status, light, topBar, hideGlyphs, caps, lengths = []}) {
         function field(text, index) {
             if (caps) text = text.toUpperCase()
             return lengths[index] ? Array.from(text).slice(0, lengths[index]).join('') : text
@@ -231,7 +297,7 @@
         document.body.classList.toggle("caps", !!caps)
         document.title = bank ? "MFT · Bank " + bank : "MFT · " + status
         document.querySelector("header").hidden = !topBar
-        document.querySelector('aside').hidden = !!hideSecondary
+        document.querySelector('aside').hidden = !!hideGlyphs
         document.body.classList.toggle("light", !!light)
         document.querySelector('strong').textContent = bank ? 'Bank ' + bank : ''
         const layout = [bank, caps, lengths[2]]

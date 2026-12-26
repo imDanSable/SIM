@@ -1,5 +1,5 @@
 #include "DisplayReading.hpp"
-#include "Mft.hpp"
+#include "MftPanel.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -51,11 +51,12 @@ Mft::Display Mft::defaultDisplay;
 
 json_t* Mft::Display::toJson() const
 {
-    return json_pack(
-        "{s:i,s:i,s:b,s:b,s:b,s:b,s:b,s:b,s:b,s:i,s:o}", "labels", static_cast<int>(labels),
-        "rotation", static_cast<int>(rotation), "secondaryAssignments", secondaryAssignments,
-        "units", units, "secondaryValues", secondaryValues, "light", light, "knobColor", knobColor,
-        "topBar", topBar, "caps", caps, "decimals", decimals, "lengths", lengthsJson());
+    return json_pack("{s:i,s:i,s:b,s:b,s:b,s:b,s:b,s:b,s:b,s:b,s:i,s:o}", "labels",
+                     static_cast<int>(labels), "rotation", static_cast<int>(rotation),
+                     "secondaryLabels", secondaryLabels, "secondaryGlyphs", secondaryGlyphs,
+                     "units", units, "secondaryValues", secondaryValues, "light", light,
+                     "knobColor", knobColor, "topBar", topBar, "caps", caps, "decimals", decimals,
+                     "lengths", lengthsJson());
 }
 
 Mft::Display Mft::Display::fromJson(const json_t* options)
@@ -68,8 +69,12 @@ Mft::Display Mft::Display::fromJson(const json_t* options)
         const auto rotation = json_integer_value(json_object_get(options, "rotation"));
         if (rotation >= 0 && rotation <= static_cast<int>(Rotation::Both))
             display.rotation = static_cast<Rotation>(rotation);
-        display.secondaryAssignments =
-            !json_is_false(json_object_get(options, "secondaryAssignments"));
+        const bool visible = !json_is_false(json_object_get(options, "secondaryAssignments"));
+        display.secondaryLabels =
+            visible && !json_is_false(json_object_get(options, "secondaryLabels"));
+        display.secondaryValues =
+            visible && json_is_true(json_object_get(options, "secondaryValues"));
+        display.secondaryGlyphs = !json_is_false(json_object_get(options, "secondaryGlyphs"));
         auto* decimals = json_object_get(options, "decimals");
         const auto digits = json_integer_value(decimals);
         if (json_is_integer(decimals) && digits >= -1 && digits <= Display::kMaxDecimals)
@@ -80,7 +85,6 @@ Mft::Display Mft::Display::fromJson(const json_t* options)
             if (length > 0 && length <= Display::kMaxLength) display.lengths[i] = length;
         }
         display.units = !json_is_false(json_object_get(options, "units"));
-        display.secondaryValues = json_is_true(json_object_get(options, "secondaryValues"));
         display.light = json_is_true(json_object_get(options, "light"));
         auto* color = json_object_get(options, "knobColor");
         display.knobColor = json_is_true(color ? color : json_object_get(options, "detent"));
@@ -106,7 +110,9 @@ std::string Mft::displayFrame() const
     if (display.light) json_object_set_new(frame, "light", json_true());
     if (display.topBar) json_object_set_new(frame, "topBar", json_true());
     if (display.caps) json_object_set_new(frame, "caps", json_true());
-    if (!display.secondaryAssignments) json_object_set_new(frame, "hideSecondary", json_true());
+    const bool secondary = display.showSecondary();
+    if (!secondary || !display.secondaryGlyphs)
+        json_object_set_new(frame, "hideGlyphs", json_true());
     if (active.bank < 0)
         json_object_set_new(frame, "status", json_string(statusText(active.state)));
     else {
@@ -117,30 +123,39 @@ std::string Mft::displayFrame() const
         for (int position = 0; position < kPositions; ++position) {
             auto* cell = json_object();
             json_array_append_new(cells, cell);
-            for (auto gesture : {Gesture::Turn, Gesture::Shifted, Gesture::Press}) {
-                if (gesture != Gesture::Turn && !display.secondaryAssignments) break;
+            const auto& face = report.faces[position];
+            for (auto gesture : mft::kGestures) {
+                const bool turn = gesture == Gesture::Turn;
+                if (!turn && !secondary) break;
                 const int index = slotIndex(position, gesture);
                 const auto& slot = slots_[active.bank][index];
                 const auto* key = kGestureLabels[static_cast<int>(gesture)];
                 auto* quantity = slot.assignment.target();
-                if (!quantity || !quantity->module->model) {
-                    if (slot.conflict)
-                        json_object_set_new(
-                            cell, key,
-                            json_pack("[s,s,s,s,s]", "", "", "", "", "Restore conflict"));
+                const bool mapped = quantity && quantity->module->model;
+                if (!mapped && !slot.conflict) continue;
+                if (!turn && display.secondaryGlyphs) {
+                    constexpr std::array kGlyphs{"shift", "shiftLock", "latched", "momentary",
+                                                 "unknownPress"};
+                    const auto glyph = mft::glyph(gesture, face);
+                    json_object_set_new(cell,
+                                        gesture == Gesture::Press ? "pressGlyph" : "shiftGlyph",
+                                        json_string(kGlyphs[static_cast<size_t>(glyph)]));
+                }
+                if (!mapped) {
+                    json_object_set_new(
+                        cell, key, json_pack("[s,s,s,s,s]", "", "", "", "", "Restore conflict"));
                     continue;
                 }
                 if (display.knobColor && !json_object_get(cell, "color"))
-                    json_object_set_new(cell, "color",
-                                        json_integer(report.faces[position].knobColor));
+                    json_object_set_new(cell, "color", json_integer(face.knobColor));
                 std::string value;
                 std::string unit;
-                const bool showValue = gesture == Gesture::Turn || display.secondaryValues;
+                const bool showValue = turn || display.secondaryValues;
                 const auto rotation =
                     gesture == Gesture::Press ? Display::Rotation::Numbers : display.rotation;
                 if (showValue && rotation != Display::Rotation::Numbers)
-                    addBar(cell, gesture == Gesture::Turn ? "turnBar" : "shiftBar",
-                           quantity->getScaledValue(), report.faces[position].hasDetent);
+                    addBar(cell, turn ? "turnBar" : "shiftBar", quantity->getScaledValue(),
+                           face.hasDetent);
                 if (showValue && rotation != Display::Rotation::Bars) {
                     value = quantity->getDisplayValueString();
                     if (!dynamic_cast<rack::engine::SwitchQuantity*>(quantity))
@@ -148,14 +163,16 @@ std::string Mft::displayFrame() const
                     if (display.units) unit = quantity->getUnit();
                 }
                 auto* mapping = json_array();
+                const bool showLabel = turn || display.secondaryLabels;
                 const auto* model = quantity->module->model;
                 json_array_append_new(
-                    mapping, display.labels == Display::Labels::Parameter
+                    mapping, !showLabel || display.labels == Display::Labels::Parameter
                                  ? json_string("")
                                  : displayText(model->name.empty() ? model->slug : model->name));
-                json_array_append_new(mapping, display.labels == Display::Labels::Module
-                                                   ? json_string("")
-                                                   : displayText(quantity->getLabel()));
+                json_array_append_new(mapping,
+                                      !showLabel || display.labels == Display::Labels::Module
+                                          ? json_string("")
+                                          : displayText(quantity->getLabel()));
                 json_array_append_new(mapping, displayText(value));
                 json_array_append_new(mapping, displayText(unit));
                 const auto state = report.routes[index].state;

@@ -19,6 +19,7 @@ enum class NodeIdentity : char {
     ReX = 'R',
     Groover = 'C',
     SubX = 'L',
+    GrooverChoke = 'K',
     GrooverChannel = 'H',
     Mft = 'T',
     MftBank = 'D',

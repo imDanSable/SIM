@@ -36,7 +36,10 @@
 using comp::kLcdHeight;
 using groover::drawGroupHeader;
 using groover::kColumnPitch;
+using groover::kLitAccent;
 using groover::kNameSize;
+using groover::kNameTop;
+using groover::kPickerRowsTop;
 using groover::kPortRadius;
 using groover::kStructureY;
 using groover::strokeHairline;
@@ -85,19 +88,10 @@ constexpr float kCircleSize = 263.0F;
 constexpr float kScoreHeight = 56.0F;
 
 constexpr float kPickerX = sim_widget::kHp - kLcdHeight * 0.5F;
-constexpr float kNameTop = 31.0F;
-const float kNumbersTop = kNameTop + kNameSize.x + 6.0F;
-const float kNumberPadding = rack::mm2px(0.8F);
-constexpr float kNumberHeight = 10.0F;
-constexpr float kPickerPitch = 12.0F;
-constexpr float kPickerGroupGap = 4.0F;
 constexpr float kPickerY = 14.5F;
 constexpr float kTitleRight = kPickerWidth + kMainWidth * 0.5F + 44.35F;
 
 constexpr float kHintSize = kHeaderHeight * 1.1F;
-
-constexpr palette::ThemedColor kLitAccent{palette::panelAccent.vapor, palette::panelAccent.dark,
-                                          palette::panelAccent.dark};
 
 template <typename Base>
 struct GrooverLayerControlWidget : Base {
@@ -318,23 +312,14 @@ void appendLayerCommands(Menu* menu, Groover* groover)
 struct GrooverLayerPickerWidget : rack::widget::Widget {
     explicit GrooverLayerPickerWidget(Groover* module);
 
-    static float top(int layer)
-    {
-        return kNumberPadding + kPickerPitch * static_cast<float>(layer) +
-               kPickerGroupGap * static_cast<float>(layer / 4);
-    }
-
-    static float middle(int layer)
-    { return top(layer) + kNumberHeight * 0.5F; }
-
     void draw(const DrawArgs& args) override
     {
-        comp::drawLcdBackground(args.vg, box.size, palette::rgb(palette::Color::lcdDarkGray));
+        groover::drawRowsBackground(args.vg, box.size);
         Widget::draw(args);
     }
 };
 
-struct GrooverLayerButton : rack::app::ParamWidget {
+struct GrooverLayerButton : groover::HoverTipped<rack::app::ParamWidget> {
     void drawLayer(const DrawArgs& args, int layer) override
     {
         Widget::drawLayer(args, layer);
@@ -343,23 +328,14 @@ struct GrooverLayerButton : rack::app::ParamWidget {
         const int voices =
             module != nullptr ? groover()->displayVoices() : groover::Preview::kVoices;
         const int shown = module != nullptr ? groover()->shownLayer() : 0;
-        const float middle = GrooverLayerPickerWidget::middle(index) - box.pos.y;
         const bool red = module != nullptr && groover()->layerBlinking(index);
-        const bool block = red || index == shown;
-        if (block) {
-            constexpr float kInset = 1.0F;
-            nvgBeginPath(args.vg);
-            nvgRoundedRect(args.vg, kInset, middle - kNumberHeight * 0.5F,
-                           box.size.x - 2.0F * kInset, kNumberHeight, 1.0F);
-            nvgFillColor(args.vg,
-                         red ? rack::componentlibrary::SCHEME_RED : groover::themed(kLitAccent));
-            nvgFill(args.vg);
-        }
-        comp::drawLcdText(args.vg, std::to_string(index + 1), Vec(box.size.x * 0.5F, middle),
-                          comp::kLcdTextSize,
-                          block            ? palette::rgb(palette::Color::lcdDarkGray)
-                          : index < voices ? rack::componentlibrary::SCHEME_BLUE
-                                           : palette::rgb(palette::Color::white, 0x33U));
+        using enum groover::RowInk;
+        groover::drawRow(args.vg, box.size.x, groover::rowMiddle(index) - box.pos.y,
+                         std::to_string(index + 1),
+                         red              ? Refused
+                         : index == shown ? Picked
+                         : index < voices ? Playing
+                                          : Dim);
     }
 
     void onButton(const ButtonEvent& e) override
@@ -392,21 +368,7 @@ struct GrooverLayerButton : rack::app::ParamWidget {
         Widget::onEnter(e);
     }
 
-    void onLeave(const LeaveEvent& e) override
-    {
-        tip_.hide();
-        Widget::onLeave(e);
-    }
-
-    void onHide(const HideEvent& e) override
-    {
-        tip_.hide();
-        Widget::onHide(e);
-    }
-
    private:
-    groover::HoverTip tip_;
-
     [[nodiscard]] Groover* groover() const
     { return static_cast<Groover*>(module); }
 
@@ -416,12 +378,10 @@ struct GrooverLayerButton : rack::app::ParamWidget {
 
 GrooverLayerPickerWidget::GrooverLayerPickerWidget(Groover* module)
 {
-    box.size = Vec(kLcdHeight, top(Groover::kMaxVoices - 1) + kNumberHeight + kNumberPadding);
+    box.size = Vec(kLcdHeight, groover::rowEnd(Groover::kMaxVoices - 1));
     float start = 0.0F;
     for (int layer = 0; layer < Groover::kMaxVoices; ++layer) {
-        const float end = layer == Groover::kMaxVoices - 1
-                              ? box.size.y
-                              : (middle(layer) + middle(layer + 1)) * 0.5F;
+        const float end = groover::rowEnd(layer);
         auto* button = createParam<GrooverLayerButton>(Vec(0.0F, start), module,
                                                        Groover::PARAM_SELECT + layer);
         button->box.size = Vec(kLcdHeight, end - start);
@@ -434,7 +394,7 @@ struct GrooverSoloMuteSwitch : rack::app::Switch {
     static constexpr float kWidth = 10.0F;
 
     GrooverSoloMuteSwitch()
-    { box.size = Vec(kWidth, kNumberHeight); }
+    { box.size = Vec(kWidth, groover::kRowHeight); }
 
     void draw(const DrawArgs& args) override
     {
@@ -1550,7 +1510,7 @@ struct GrooverWidget : ChainModuleWidget {
         flap_->addChild(score_);
 
         for (int channel = 0; channel < Groover::kMaxVoices; ++channel) {
-            Vec pos(kPickerX + kLcdHeight, kNumbersTop + GrooverLayerPickerWidget::top(channel));
+            Vec pos(kPickerX + kLcdHeight, kPickerRowsTop + groover::rowTop(channel));
             for (const int first : {Groover::PARAM_SOLO, Groover::PARAM_MUTE}) {
                 content_->addChild(
                     createParam<GrooverSoloMuteSwitch>(pos, module, first + channel));
@@ -1558,11 +1518,11 @@ struct GrooverWidget : ChainModuleWidget {
             }
             auto*& gate = gates_.at(static_cast<std::size_t>(channel));
             gate = new groover::GrooverGateLightWidget(
-                Vec(kPickerX * 0.5F, kNumbersTop + GrooverLayerPickerWidget::middle(channel)));
+                Vec(kPickerX * 0.5F, kPickerRowsTop + groover::rowMiddle(channel)));
             content_->addChild(gate);
         }
         auto* picker = new GrooverLayerPickerWidget(module);
-        picker->box.pos = Vec(kPickerX, kNumbersTop);
+        picker->box.pos = Vec(kPickerX, kPickerRowsTop);
         content_->addChild(picker);
         content_->addChild(new GrooverHintWidget(
             kHints.picker,

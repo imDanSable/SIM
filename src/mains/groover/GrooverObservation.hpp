@@ -6,6 +6,7 @@
 #include "../../plugin.hpp"
 #include "GrooverBrain.hpp"
 #include "GrooverChannel.hpp"
+#include "GrooverChoke.hpp"
 #include "GrooverPorts.hpp"
 #include "SubX.hpp"
 
@@ -100,6 +101,13 @@ class GrooverObservation final : GrooverPorts {
         publishRow(GrooverChannel::OUTPUT_DURATION, voice, duration);
     }
 
+    [[nodiscard]] bool chokes() const noexcept
+    { return choke_ != nullptr; }
+    [[nodiscard]] helper::VoiceMask chokeTargets(int voice) const noexcept
+    { return choke_->targets(voice); }
+    [[nodiscard]] float fadeStep() const noexcept
+    { return choke_->fadeStep(); }
+
     [[nodiscard]] bool eocPatched() const noexcept
     { return eoc_ || grooverChannelPatched_[GrooverChannel::OUTPUT_EOC] != 0; }
     [[nodiscard]] bool eobPatched() const noexcept
@@ -142,6 +150,7 @@ class GrooverObservation final : GrooverPorts {
     bool eoc_ = false;
     bool eob_ = false;
     SubX* subx_ = nullptr;
+    GrooverChoke* choke_ = nullptr;
     std::array<GrooverChannel*, kMaxVoices> grooverChannels_{};
     std::array<std::uint16_t, GrooverChannel::OUTPUTS_LEN> grooverChannelPatched_{};
     std::array<bool, kCvs> cvConnected_{};

@@ -59,6 +59,7 @@ static_assert(static_cast<char>(NodeIdentity::ModX) == 'M');
 static_assert(static_cast<char>(NodeIdentity::ReX) == 'R');
 static_assert(static_cast<char>(NodeIdentity::Groover) == 'C');
 static_assert(static_cast<char>(NodeIdentity::SubX) == 'L');
+static_assert(static_cast<char>(NodeIdentity::GrooverChoke) == 'K');
 }  // namespace
 
 bool isValidChainDefault(NodeIdentity mainModule, const ChainDefault& value)

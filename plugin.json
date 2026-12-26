@@ -196,6 +196,15 @@
       ]
     },
     {
+      "slug": "GrooverChoke",
+      "name": "Groover Choke",
+      "manualUrl": "https://imdansable.github.io/sim-manual/modules/groover/#groover-choke",
+      "description": "Lets a hit on one Groover channel choke others, like a closed hi-hat cutting an open one.",
+      "tags": [
+        "Expander"
+      ]
+    },
+    {
       "slug": "GrooverChannel",
       "name": "Groover Channel",
       "manualUrl": "https://imdansable.github.io/sim-manual/modules/groover/#groover-channel-gates-velocity-and-duration-per-channel",

@@ -36,7 +36,7 @@ constexpr std::optional<std::size_t> electVia(std::string_view identities)
 { return electAfterPrefix(identities, "RI", 'V'); }
 
 constexpr std::optional<std::size_t> electGroover(std::string_view identities)
-{ return electAfterPrefix(identities, "L", 'C'); }
+{ return electAfterPrefix(identities, "LK", 'C'); }
 
 constexpr std::optional<std::size_t> electMft(std::string_view identities)
 { return electAfterPrefix(identities, "", 'T'); }

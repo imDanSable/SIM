@@ -51,6 +51,7 @@ constexpr std::array kViaRight{
 };
 constexpr std::array kGrooverLeft{
     ExpanderRule{NodeIdentity::SubX, 1},
+    ExpanderRule{NodeIdentity::GrooverChoke, 1},
 };
 
 constexpr std::array kSatelliteRules{

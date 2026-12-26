@@ -3,6 +3,7 @@
 #include "Groover.hpp"
 #include "GrooverDisplay.hpp"
 #include "GrooverFrame.hpp"
+#include "GrooverPickerRows.hpp"
 
 #include <cmath>
 #include <functional>
@@ -21,6 +22,35 @@ inline const Vec kNameSize{comp::kLcdWideWidth, comp::kLcdHeight};
 constexpr float kStructureY = 34.0F;
 constexpr float kColumnPitch = 34.0F;
 constexpr float kGateLightGap = 16.0F;
+
+constexpr float kNameTop = 31.0F;
+constexpr float kPickerRowsTop = kNameTop + comp::kLcdWideWidth + 6.0F;
+
+constexpr palette::ThemedColor kLitAccent{palette::panelAccent.vapor, palette::panelAccent.dark,
+                                          palette::panelAccent.dark};
+
+inline void drawRowsBackground(NVGcontext* vg, Vec size)
+{ comp::drawLcdBackground(vg, size, palette::rgb(palette::Color::lcdDarkGray)); }
+
+enum class RowInk { Dim, Playing, Picked, Refused };
+
+inline void drawRow(NVGcontext* vg, float width, float middle, std::string_view text, RowInk ink)
+{
+    using enum RowInk;
+    const bool block = ink == Picked || ink == Refused;
+    if (block) {
+        constexpr float kInset = 1.0F;
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg, kInset, middle - kRowHeight * 0.5F, width - 2.0F * kInset, kRowHeight,
+                       1.0F);
+        nvgFillColor(vg, ink == Refused ? rack::componentlibrary::SCHEME_RED : themed(kLitAccent));
+        nvgFill(vg);
+    }
+    comp::drawLcdText(vg, text, Vec(width * 0.5F, middle), comp::kLcdTextSize,
+                      block            ? palette::rgb(palette::Color::lcdDarkGray)
+                      : ink == Playing ? rack::componentlibrary::SCHEME_BLUE
+                                       : palette::rgb(palette::Color::white, 0x33U));
+}
 
 inline Groover* grooverOf(const rack::engine::Module* module)
 {
@@ -93,6 +123,24 @@ struct HoverTip {
     };
 
     Tip* tip_ = nullptr;
+};
+
+template <typename Base>
+struct HoverTipped : Base {
+    void onLeave(const typename Base::LeaveEvent& e) override
+    {
+        tip_.hide();
+        Base::onLeave(e);
+    }
+
+    void onHide(const typename Base::HideEvent& e) override
+    {
+        tip_.hide();
+        Base::onHide(e);
+    }
+
+   protected:
+    HoverTip tip_;
 };
 
 inline void drawGroupHeader(NVGcontext* vg,

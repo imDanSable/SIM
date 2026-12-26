@@ -143,5 +143,6 @@ void init(Plugin* p)
     p->addModel(modelBlank);
     p->addModel(modelGroover);
     p->addModel(modelSubX);
+    p->addModel(modelGrooverChoke);
     p->addModel(modelGrooverChannel);
 }

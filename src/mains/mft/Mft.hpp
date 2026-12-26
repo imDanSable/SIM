@@ -158,9 +158,10 @@ class Mft : public Main<Mft> {
         enum class Rotation { Numbers, Bars, Both };
         Labels labels = Labels::Both;
         Rotation rotation = Rotation::Numbers;
-        bool secondaryAssignments = true;
-        bool units = true;
+        bool secondaryLabels = true;
         bool secondaryValues = false;
+        bool secondaryGlyphs = true;
+        bool units = true;
         bool light = false;
         bool knobColor = false;
         bool topBar = false;
@@ -168,6 +169,8 @@ class Mft : public Main<Mft> {
         int decimals = 2;
         static constexpr int kMaxLength = 8;
         static constexpr int kMaxDecimals = 3;
+        bool showSecondary() const
+        { return secondaryLabels || secondaryValues; }
         json_t* lengthsJson() const;
         json_t* toJson() const;
         static Display fromJson(const json_t* options);

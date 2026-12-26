@@ -1,6 +1,6 @@
 #include "GrooverChannel.hpp"
 #include "GrooverPanel.hpp"
-#include "HeldChannel.hpp"
+#include "PanelChannel.hpp"
 
 #include "../../comp/CurrentStepMenu.hpp"
 #include "../../comp/Lcd.hpp"
@@ -18,7 +18,7 @@ constexpr float kCentreX = 2.0F * sim_widget::kHp;
 constexpr float jackY(int output)
 { return sim_widget::kJackyStart + sim_widget::kJackyNtxt * static_cast<float>(output); }
 
-HeldChannel channelOf(const GrooverChannel* module)
+PanelChannel channelOf(const GrooverChannel* module)
 { return {grooverOf(module), module != nullptr ? module->uiLink().seat : -1}; }
 
 struct GrooverChannelSeatWidget : rack::widget::OpaqueWidget {
@@ -39,12 +39,12 @@ struct GrooverChannelSeatWidget : rack::widget::OpaqueWidget {
     void onButton(const ButtonEvent& e) override
     {
         const auto channel = channelOf(module);
-        if (channel.seat < 0 || e.action != GLFW_PRESS || e.button != GLFW_MOUSE_BUTTON_LEFT ||
+        if (channel.index < 0 || e.action != GLFW_PRESS || e.button != GLFW_MOUSE_BUTTON_LEFT ||
             (e.mods & RACK_MOD_MASK) != 0) {
             return;
         }
         appendSeatItems(rack::createMenu(), *module, [main = channel.main](int seat) {
-            return HeldChannel{main, seat}.label("");
+            return PanelChannel{main, seat}.label();
         });
         e.consume(this);
     }
@@ -76,8 +76,8 @@ struct GrooverChannelWidget : ThemedModuleWidget {
         if (module != nullptr) {
             const auto channel = channelOf(getModule<GrooverChannel>());
             gate_->show(channel.gate(),
-                        channel.plays() ? channel.main->displayGateAt(channel.seat) : -1);
-            const std::string label = channel.label("Channel");
+                        channel.plays() ? channel.main->displayGateAt(channel.index) : -1);
+            const std::string label = channel.label();
             if (label_.take(label)) {
                 module->outputInfos[GrooverChannel::OUTPUT_EOC]->name = label + " end of cycle";
                 module->outputInfos[GrooverChannel::OUTPUT_EOB]->name = label + " end of bar";

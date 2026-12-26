@@ -292,13 +292,25 @@ struct Groover : Main<Groover>, GrooverPorts {
     void fit(int v) noexcept;
     void seek(int v) noexcept;
     void playDue() noexcept;
+    template <bool kChokes>
+    void playVoices() noexcept;
+    template <bool kChokes>
     [[nodiscard]] bool play(int voice) noexcept;
     [[nodiscard]] static float position(const Voice& voice, std::int64_t elapsed) noexcept;
     [[nodiscard]] static std::int64_t reach(const Voice& voice, float x) noexcept;
+    template <bool kChokes>
     void startSlot(int v, Voice& voice, int slot) noexcept;
+    struct Ring {
+        float velocity = 0.0F;
+        float duration = 0.0F;
+    };
+    Ring sound(int v, Voice& voice, int slot) noexcept;
+    [[nodiscard]] helper::VoiceMask choke(helper::VoiceMask high) noexcept;
+    void fade() noexcept;
 
     static constexpr int kComposeBudget = 4;
     static constexpr std::int64_t kNever = std::numeric_limits<std::int64_t>::max();
+    static constexpr std::int64_t kFading = -1;
 
     GrooverObservation observation_{*this};
     groover::Scratch scratch_;
@@ -327,9 +339,15 @@ struct Groover : Main<Groover>, GrooverPorts {
     helper::VoiceMask gates_;
     helper::VoiceMask pendingResets_;
     helper::VoiceMask silencedVoices_;
+    helper::VoiceMask struck_;
+    helper::VoiceMask fading_;
     int voiceCount_ = 0;
     std::int64_t now_ = 0;
     std::int64_t due_ = 0;
+    std::int64_t voicesDue_ = 0;
+    std::array<int, kMaxVoices> struckSlots_{};
+    std::array<Ring, kMaxVoices> rings_{};
+    float fadeStep_ = 0.0F;
     std::unique_ptr<groover::DisplayFrame> frame_;
 };
 

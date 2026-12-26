@@ -26,6 +26,7 @@ rack::plugin::Model* modelFor(NodeIdentity identity)
         case NodeIdentity::Bank: return modelBank;
         case NodeIdentity::Groover: return modelGroover;
         case NodeIdentity::SubX: return modelSubX;
+        case NodeIdentity::GrooverChoke: return modelGrooverChoke;
         case NodeIdentity::Mft: return modelMft;
         case NodeIdentity::MftBank:
         case NodeIdentity::MftPoly:
