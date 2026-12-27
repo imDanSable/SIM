@@ -79,7 +79,7 @@ struct GroupingDraft {
     { return (hasBar() ? row : 0.0F) + (hint.empty() ? 0.0F : row); }
     [[nodiscard]] std::string keyHint() const;
     [[nodiscard]] std::size_t highlighted() const
-    { return selection_.value_or(0); }
+    { return selection_.value_or(!picks.empty() && picks.front().text.empty() ? 1 : 0); }
     [[nodiscard]] std::optional<std::size_t> pickAt(float y, float row, float separator) const;
     void moveHighlight(bool up);
     [[nodiscard]] std::string_view submission(std::string_view typed) const;
@@ -90,5 +90,10 @@ struct GroupingDraft {
 };
 
 [[nodiscard]] GroupingDraft suggestGrouping(std::string_view text, int pulses);
+
+[[nodiscard]] GroupingDraft draftGrouping(std::string_view text,
+                                          std::string_view saved,
+                                          int pulses,
+                                          std::string barlow);
 
 }  // namespace groover

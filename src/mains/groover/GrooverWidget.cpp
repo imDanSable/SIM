@@ -584,15 +584,15 @@ constexpr struct {
         "bar.\n"
         "How the bar divides into groups determines each pulse's rank.\n"
         "Barlow divides the meter into twos and threes.\n"
-        "SCAMP starts with one group per pulse. Enter a grouping to change how the bar divides.\n"
+        "SCAMP uses Barlow until you enter a grouping that fits the bar.\n"
         "Start and Length set the playback loop in whole beats.",
     .grouping =
         "Read the picked channel's bar from left to right. Wider blocks hold more pulses.\n"
         "Each row divides the groups above it, down to the pulse groups that Tuplet can replace.\n"
         "The switch beside Pulses selects Barlow (yellow) or SCAMP (blue) for this channel.\n"
         "Click the SCAMP blocks and type. Tab fills a suggestion. Enter saves. Esc cancels.\n"
-        "Hear each grouping that fits at the next Sync update. Clear the field for Default.\n"
-        "Dim blocks mean the grouping is saved but does not fit. Default plays until it fits "
+        "Hear each grouping that fits at the next Sync update. Clear the field for Barlow.\n"
+        "Dim blocks mean the grouping is saved but does not fit. Barlow plays until it fits "
         "again.",
     .tuplet =
         "The tuplet knob sets how many pulse groups get tuplets, lowest-ranked first.\n"
@@ -703,8 +703,8 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 26> kGlossar
     {"Gate", "A high interval of the gate output."},
     {"Grouping",
      "In SCAMP, a channel's choice of how the bar's base pulses are organized into groups at "
-     "one or more metric levels. By default, each pulse forms its own group. Barlow derives the "
-     "metric hierarchy from the meter."},
+     "one or more metric levels. Without a fitting grouping, Barlow derives the metric hierarchy "
+     "from the meter."},
     {"Hit", "One of the final slots a ratchet splits a slot into. A hit can still be skipped."},
     {"Metric indispensability",
      "Clarence Barlow's measure of a pulse's relevance within a metric stratification. Higher "

@@ -224,7 +224,7 @@ inline void layoutScore(const Score& score,
     std::array<int, kMaxScoreEvents> unit;
     int smallest = 0;
     int next = 0;
-    if (params.grouping.pulses() > 0) {
+    if (params.playsScamp()) {
         const int pulseTicks = kScoreTicks / params.rate;
         smallest = groupBars ? out.barTicks : 0;
         forEachGroup(params, [&](int pulse, int size) {
@@ -237,9 +237,7 @@ inline void layoutScore(const Score& score,
         });
     }
     for (int i = next; i < n; ++i) {
-        unit[static_cast<std::size_t>(i)] =
-            event(i).start /
-            (kScoreTicks / (params.groupingMode == GroupingMode::Scamp ? params.rate : 1));
+        unit[static_cast<std::size_t>(i)] = event(i).start / kScoreTicks;
     }
     for (int t = 0; t < score.tupletCount; ++t) {
         const ScoreTuplet& tuplet = score.tuplets[static_cast<std::size_t>(t)];
@@ -416,6 +414,7 @@ struct GroupLayout {
                                       const Params& p,
                                       const Grouping& entered,
                                       bool brief);
+[[nodiscard]] std::string barlowGrouping(int beats, int rate);
 
 struct ScorePages {
     std::array<ScorePage, kMaxScoreEvents> pages;

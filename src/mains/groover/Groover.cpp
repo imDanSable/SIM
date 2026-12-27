@@ -244,7 +244,7 @@ Groover::Groover() : Main<Groover>(kNodeIdentity), frame_(std::make_unique<groov
     configOutput<HelpfulPortInfo>(OUTPUT_EOB, "End of bar")->description =
         "10 V for one beat each time a bar completes";
     configOutput<HelpfulPortInfo>(OUTPUT_DURATION, "Duration")->description =
-        "Gate duration as CV\n10 V for the longest slot the meter allows";
+        "Gate duration as CV\n10 V for the longest slot in the pattern";
 }
 
 Groover::LayerValues Groover::layerValues(int layer)

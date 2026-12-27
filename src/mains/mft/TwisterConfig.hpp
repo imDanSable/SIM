@@ -47,6 +47,10 @@ struct ControlFace {
     bool hasDetent{};
     bool isShiftSwitch() const
     { return switchAction == SwitchAction::ShiftHold || switchAction == SwitchAction::ShiftToggle; }
+    bool isResetSwitch() const
+    { return switchAction == SwitchAction::Reset || switchAction == SwitchAction::InvertedReset; }
+    bool isMomentaryCc() const
+    { return switchAction == SwitchAction::CcHold || isResetSwitch(); }
 };
 
 struct TwisterControl : ControlFace {

@@ -20,6 +20,35 @@ inline Glyph glyph(Mft::Gesture gesture, const std::optional<ControlFace>& face)
     return action == SwitchAction::CcToggle ? Glyph::Latched : Glyph::Momentary;
 }
 
+struct Reading {
+    std::string module, label, value, unit;
+    std::optional<float> bar;
+    std::optional<Glyph> glyph;
+    const char* warning{};
+};
+
+struct Cell {
+    std::array<std::optional<Reading>, kGestures.size()> readings{};
+    std::optional<uint8_t> color;
+    bool detent{};
+
+    std::optional<Reading>& operator[](Mft::Gesture gesture)
+    { return readings[static_cast<int>(gesture)]; }
+    const std::optional<Reading>& operator[](Mft::Gesture gesture) const
+    { return readings[static_cast<int>(gesture)]; }
+};
+
+struct OsdView {
+    struct Item {
+        int position;
+        bool played;
+        Cell cell;
+    };
+    int bank = -1;
+    const char* status{};
+    std::vector<Item> items;
+};
+
 struct Pad {
     using Gesture = Mft::Gesture;
     std::optional<ControlFace> face;

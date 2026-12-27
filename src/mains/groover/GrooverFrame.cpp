@@ -584,9 +584,7 @@ void layOutTree(const DisplayFrame::Built& built,
         const Node node = tree.nodes[j];
         if (tree.role[j] == Role::Bar) { return TreeBranch::Bar; }
         if (tree.role[j] == Role::Hit) { return TreeBranch::Hit; }
-        if (tree.role[j] == Role::Group && built.params.grouping.pulses() > 0) {
-            return TreeBranch::Group;
-        }
+        if (tree.role[j] == Role::Group && built.params.playsScamp()) { return TreeBranch::Group; }
         if (tree.role[j] != Role::Pulse &&
             (node.childCount == 0 || tree.role[node.firstChild] != Role::Pulse)) {
             return TreeBranch::Split;

@@ -115,6 +115,7 @@ void Mft::receiveConfig(const Packet& reply)
     }
     bool pendingChoice = choice.session == session && choice.revision != playing_.choiceRevision;
     int count = 0;
+    bool pressed = false;
     Motion motion;
     const auto mapped = edit.slots();
     auto next = start;
@@ -149,7 +150,7 @@ void Mft::receiveConfig(const Packet& reply)
         }
         for (; slots; slots &= slots - 1) {
             const int i = std::countr_zero(slots);
-            const auto& route = playing_.routes[i];
+            auto& route = playing_.routes[i];
             if (message.bytes[0] != 0xb0 + route.address.channel ||
                 message.bytes[1] != route.address.number)
                 continue;
@@ -175,8 +176,10 @@ void Mft::receiveConfig(const Packet& reply)
                 break;
             }
             if (message.revision < route.revision) break;
-            if (isPress(i))
-                writePress(i, value);
+            if (isPress(i)) {
+                if (!writePress(i, value)) break;
+                pressed = true;
+            }
             else {
                 auto& slot = slots_[playing_.bank][i];
                 slot.cc = value;
@@ -184,6 +187,7 @@ void Mft::receiveConfig(const Packet& reply)
                 touched_[count++] = {static_cast<uint8_t>(playing_.bank), static_cast<uint8_t>(i)};
                 refresh_ &= ~(1ULL << i);
             }
+            ++route.played;
             break;
         }
     }
@@ -196,6 +200,7 @@ void Mft::receiveConfig(const Packet& reply)
     }
     if (active_ || playing_.moving || count || motion.known || motion.possible)
         play(args, session, count, motion);
+    if (pressed) reports_.publish(playing_);
     if (next != start) packets.start.store(next);
 }
 

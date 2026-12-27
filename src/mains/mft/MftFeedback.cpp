@@ -174,10 +174,42 @@ void Mft::takeReport()
     pendingReport_ = true;
 }
 
+void Mft::watchPlayed(double now)
+{
+    const auto context = statusContext();
+    if (seenVisit_ != context.active.bankVisit) seen_ = {};
+    seenVisit_ = context.active.bankVisit;
+    const bool timed = osd.mode != Osd::Mode::Off && now - serviced_ <= osd.timeout;
+    serviced_ = now;
+    for (int i = 0; i < kSlots; ++i) {
+        const auto& route = context.report.routes[i];
+        auto& seen = seen_[i];
+        if (seen.revision != route.revision) seen = {route.revision};
+        if (seen.played != route.played) seen = {route.revision, route.played, now + osd.timeout};
+        if (!timed) seen.until = -INFINITY;
+    }
+}
+
+unsigned Mft::played(int position, double now) const
+{
+    const auto active = statusContext().active;
+    if (!active.onBankVisit(seenVisit_)) return 0;
+    unsigned gestures = 0;
+    for (int i = position; i < kSlots; i += kPositions) {
+        const auto& seen = seen_[i];
+        const auto binding = slots_[active.bank][i].binding.load();
+        const bool leaving = binding.targetBank >= 0 && binding.targetBank != active.bank;
+        if (now < seen.until && seen.revision == binding.revision && !leaving)
+            gestures |= 1U << static_cast<int>(gestureOf(i));
+    }
+    return gestures;
+}
+
 void Mft::service(double now)
 {
     const auto through = input_.packets.start.load();
     takeReport();
+    watchPlayed(now);
     if (restore_) {
         lastBank_ = restore_->bank;
         input_.restore(restore_->input);

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -726,10 +727,7 @@ void PageTurn::advance(float elapsed, float fps, bool ready)
 namespace {
 
 [[nodiscard]] bool inactiveGrouping(const Params& p, const Grouping& entered)
-{
-    return p.groupingMode == GroupingMode::Scamp && entered.bar.pulses() > 0 &&
-           p.grouping.pulses() == 0;
-}
+{ return p.scampSelected() && !p.playsScamp() && entered.bar.pulses() > 0; }
 
 [[nodiscard]] bool groupLeaf(const Tree& tree, int node)
 {
@@ -795,6 +793,12 @@ std::string structureOf(const Tree& tree, int node, double pulses)
     return out;
 }
 
+[[nodiscard]] std::string barStructure(const Tree& tree, const Params& p)
+{
+    const int bar = firstBar(tree);
+    return structureOf(tree, bar, p.beats * p.rate / tree.span[static_cast<std::size_t>(bar)]);
+}
+
 }  // namespace
 
 GroupLayout groupBlocks(const Tree& drawn, const Params& p, const Grouping& entered)
@@ -818,25 +822,9 @@ GroupLayout groupBlocks(const Tree& drawn, const Params& p, const Grouping& ente
 
 std::string groupingTip(const Tree& tree, const Params& p, const Grouping& entered, bool brief)
 {
-    const auto plays = [&] {
-        const int bar = firstBar(tree);
-        return structureOf(tree, bar, p.beats * p.rate / tree.span[static_cast<std::size_t>(bar)]);
-    };
-    if (p.groupingMode == GroupingMode::Barlow) {
-        std::string text = "Barlow: " + plays();
-        if (!brief) {
-            text +=
-                "\nThe blocks show how Barlow divides the bar."
-                "\nTo edit, switch to SCAMP beside Pulses.";
-        }
-        return text;
-    }
     std::string text;
-    if (entered.text.empty()) {
-        text = "Default: " + plays();
-        if (!brief) { text += "\nSCAMP gives each pulse its own group."; }
-    }
-    else {
+    const bool inactive = inactiveGrouping(p, entered);
+    if (p.scampSelected() && !entered.text.empty()) {
         text = "Grouping: ";
         for (const char c : entered.text) {
             if (c == '*') { text += "×"; }
@@ -844,13 +832,25 @@ std::string groupingTip(const Tree& tree, const Params& p, const Grouping& enter
                 text += c;
             }
         }
-        if (inactiveGrouping(p, entered)) {
-            text += " (inactive)\nDefault: " + plays();
-            if (!brief) { text += "\nDefault plays until the grouping fits the bar."; }
-        }
+        if (inactive) { text += " (inactive)\n"; }
     }
-    if (!brief) { text += "\nClick to edit this channel's grouping."; }
+    if (!p.playsScamp()) { text += "Barlow: " + barStructure(tree, p); }
+    if (!brief) {
+        if (inactive) { text += "\nBarlow plays until the grouping fits the bar."; }
+        text += p.scampSelected() ? "\nClick to edit this channel's grouping."
+                                  : "\nThe blocks show how Barlow divides the bar."
+                                    "\nTo edit, switch to SCAMP beside Pulses.";
+    }
     return text;
+}
+
+std::string barlowGrouping(int beats, int rate)
+{
+    const Params p{.beats = beats, .bars = 1, .rate = rate};
+    const auto scratch = std::make_unique<Scratch>();
+    Pattern pattern;
+    compose(p, *scratch, pattern);
+    return barStructure(scratch->tree, p);
 }
 
 }  // namespace groover

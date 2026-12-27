@@ -129,42 +129,69 @@ std::optional<Grouping> parseGrouping(std::string_view text)
 }
 
 constexpr std::array kGroupingSuggestions{
+    GroupingSuggestion{"2+1", "Zhok (notated)", "Moldavian klezmer"},
+    GroupingSuggestion{"1+2", "Tisra chapu", "Carnatic"},
     GroupingSuggestion{"2+3", "Paydushko", "Balkan"},
     GroupingSuggestion{"2+3", "Rustem", "Romanian"},
     GroupingSuggestion{"2+3", "Türk aksağı", "Turkish"},
     GroupingSuggestion{"2+3", "Khanda chapu", "Carnatic"},
+    GroupingSuggestion{"1+2+2", "Zortziko (5/8)", "Basque"},
     GroupingSuggestion{"3+3", "Dadra", "Hindustani"},
     GroupingSuggestion{"2+4", "Rupaka tala", "Carnatic"},
+    GroupingSuggestion{"3+1+2", "Tisra Jhampa tala", "Carnatic"},
     GroupingSuggestion{"3+2+2", "Lesnoto, Kalamatianos", "Balkan"},
     GroupingSuggestion{"3+2+2", "Dawr hindi", "Arabic"},
     GroupingSuggestion{"3+2+2", "Rupak, Pashto", "Hindustani"},
     GroupingSuggestion{"3+2+2", "Misra chapu, Triputa tala", "Carnatic"},
+    GroupingSuggestion{"3+2+2", "Tivra", "Hindustani dhrupad"},
     GroupingSuggestion{"2+2+3", "Rachenitsa, Mandilatos", "Balkan"},
     GroupingSuggestion{"2+2+3", "Geamparale", "Romanian"},
+    GroupingSuggestion{"2+2+3", "Devr-i Turan", "Turkish"},
+    GroupingSuggestion{"2+2+3", "Laz", "Black Sea Turkish"},
+    GroupingSuggestion{"2+2+1+2", "Elenino horo (7/8)", "Bulgarian"},
+    GroupingSuggestion{"4+1+2", "Chaturasra Jhampa tala", "Carnatic"},
+    GroupingSuggestion{"4+3", "Viloma chapu", "Carnatic"},
     GroupingSuggestion{"3+3+2", "Tresillo", "Afro-Cuban"},
     GroupingSuggestion{"3+3+2", "Malfuf", "Arabic"},
     GroupingSuggestion{"3+3+2", "Bulgar", "Klezmer"},
+    GroupingSuggestion{"3+3+2", "Tango 3-3-2", "Argentine"},
+    GroupingSuggestion{"3+3+2", "Baião tresillo", "Brazilian"},
     GroupingSuggestion{"3+5", "Charleston", "Jazz"},
+    GroupingSuggestion{"3+1+2+2", "Habanera", "Afro-Cuban"},
+    GroupingSuggestion{"3+1+2+2", "Milonga (habanera form)", "Río de la Plata"},
+    GroupingSuggestion{"2+1+2+1+2", "Cinquillo", "Afro-Cuban"},
     GroupingSuggestion{"4+4", "Keherwa", "Hindustani"},
     GroupingSuggestion{"4+2+2", "Adi tala", "Carnatic"},
+    GroupingSuggestion{"1+2+1+2+2", "Maqsum, Baladi, Sa‘idi (basic)", "Arabic"},
+    GroupingSuggestion{"5+1+2", "Khanda Jhampa tala", "Carnatic"},
     GroupingSuggestion{"2+2+2+3", "Daychovo", "Balkan"},
     GroupingSuggestion{"2+2+2+3", "Cadâneasca, Șchioapa", "Romanian"},
     GroupingSuggestion{"2+2+2+3", "Karsilama", "Turkish"},
     GroupingSuggestion{"2+2+2+3", "Aqsaq", "Arabic"},
+    GroupingSuggestion{"2+2+2+3", "Zeibekiko (common)", "Greek / Anatolian"},
     GroupingSuggestion{"2+3+2+2", "Grancharsko", "Balkan"},
     GroupingSuggestion{"5+4", "Raks aksağı", "Turkish"},
+    GroupingSuggestion{"2+1+1+2+1+2", "Evfer (basic strokes)", "Turkish"},
+    GroupingSuggestion{"4+5", "Sankirna chapu (two beats)", "Carnatic"},
     GroupingSuggestion{"2+3+2+3", "Jhaptaal", "Hindustani"},
     GroupingSuggestion{"2+2+2+2+2", "Sooltaal", "Hindustani"},
     GroupingSuggestion{"4+2+4", "Matya tala", "Carnatic"},
+    GroupingSuggestion{"7+1+2", "Misra Jhampa tala", "Carnatic"},
     GroupingSuggestion{"3+2+2+3", "Sama'i thaqil, Jurjina", "Arabic"},
     GroupingSuggestion{"3+2+2+3", "Curcuna", "Turkish"},
     GroupingSuggestion{"3+2+3+2", "Eotmori", "Korean"},
     GroupingSuggestion{"2+2+3+2+2", "Kopanitsa", "Balkan"},
     GroupingSuggestion{"2+2+3+2+3", "Son clave 3-2 (12/8)", "Afro-Cuban"},
     GroupingSuggestion{"2+3+2+2+3", "Rumba clave 3-2 (12/8)", "Afro-Cuban"},
+    GroupingSuggestion{"2+2+1+2+2+2+1", "Standard bell pattern", "West African"},
+    GroupingSuggestion{"2+2+1+2+2+2+1", "Agbadza bell", "Ewe"},
+    GroupingSuggestion{"2+2+1+2+2+2+1", "Bembé bell (standard)", "Afro-Cuban"},
     GroupingSuggestion{"3+3+2+2+2", "Bulerías from 12", "Flamenco"},
     GroupingSuggestion{"2+2+3+3+2", "Seguiriya", "Flamenco"},
     GroupingSuggestion{"2+2+2+2+2+2", "Ektaal", "Hindustani"},
+    GroupingSuggestion{"2+2+2+2+2+2", "Chautaal (six divisions)", "Hindustani dhrupad"},
+    GroupingSuggestion{"9+1+2", "Sankirna Jhampa tala", "Carnatic"},
+    GroupingSuggestion{"4+4+2+2", "Chautaal (four claps)", "Hindustani dhrupad"},
     GroupingSuggestion{"2+2+2+3+2+2", "Krivo horo", "Balkan"},
     GroupingSuggestion{"5+2+3+4", "Dhamar", "Hindustani"},
     GroupingSuggestion{"3+4+3+4", "Deepchandi, Jhoomra", "Hindustani"},
@@ -172,12 +199,16 @@ constexpr std::array kGroupingSuggestions{
     GroupingSuggestion{"4+2+4+4", "Dhruva tala", "Carnatic"},
     GroupingSuggestion{"5+5+2+2", "Ata tala", "Carnatic"},
     GroupingSuggestion{"2+2+2+2+3+2+2", "Bučimiš", "Balkan"},
+    GroupingSuggestion{"3+4+4+4", "Pancham sawari", "Hindustani"},
     GroupingSuggestion{"3+3+4+2+4", "Son clave 3-2", "Afro-Cuban"},
     GroupingSuggestion{"3+3+4+2+4", "Bo Diddley beat", "Rock and roll"},
+    GroupingSuggestion{"3+3+4+2+4", "Kpanlogo cowbell", "Ga"},
     GroupingSuggestion{"3+4+3+2+4", "Rumba clave 3-2", "Afro-Cuban"},
     GroupingSuggestion{"3+3+4+3+3", "Bossa nova", "Brazilian"},
     GroupingSuggestion{"3+3+4+4+2", "Gahu bell", "West African"},
     GroupingSuggestion{"4+4+4+4", "Teentaal", "Hindustani"},
+    GroupingSuggestion{"2+2+1+2+1+2+1+2+2+1", "Cáscara high shell 2-3", "Afro-Cuban"},
+    GroupingSuggestion{"2+1+2+2+1+2+2+1+2+1", "Cáscara high shell 3-2", "Afro-Cuban"},
     GroupingSuggestion{"3+2+2+2+2+3+2+2", "Yove male mome", "Balkan"},
     GroupingSuggestion{"2+2+2+3+2+2+2+3+2+2", "Sandansko horo", "Balkan"},
 };
@@ -193,10 +224,10 @@ std::vector<GroupingSuggestion> groupingSuggestions(int pulses)
 
 std::string GroupingDraft::keyHint() const
 {
-    std::string keys = picks.empty() ? "" : "Tab fills    ";
+    std::string keys = highlighted() < picks.size() ? "Tab fills    " : "";
     if (selection_) { keys += "Enter saves pick    "; }
     else if (valid) {
-        keys += preview ? "Enter saves    " : "Enter saves for later    ";
+        keys += "Enter saves    ";
     }
     return keys + "Esc cancels";
 }
@@ -341,6 +372,18 @@ GroupingDraft suggestGrouping(std::string_view text, int pulses)
     }
     draft.hint = nextHint(draft, tail);
     addSuggestions(draft, tail, pulses);
+    return draft;
+}
+
+GroupingDraft draftGrouping(std::string_view text,
+                            std::string_view saved,
+                            int pulses,
+                            std::string barlow)
+{
+    GroupingDraft draft = suggestGrouping(text, pulses);
+    if (!text.empty() || !saved.empty()) {
+        draft.picks.insert(draft.picks.begin(), GroupingPick{"", {std::move(barlow)}});
+    }
     return draft;
 }
 

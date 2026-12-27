@@ -138,6 +138,7 @@ json_t* Mft::dataToJson()
     json_object_set_new(data, "bank", json_integer(restore_ ? restore_->bank : lastBank_));
     json_object_set_new(data, "advance", json_integer(static_cast<int>(advance)));
     json_object_set_new(data, "display", display.toJson());
+    json_object_set_new(data, "osd", osd.toJson());
     json_object_set_new(data, "network",
                         json_pack("{s:s,s:s,s:b}", "ip", network.ip.c_str(), "port",
                                   network.port.c_str(), "enabled", network.enabled));
@@ -178,6 +179,7 @@ void Mft::dataFromJson(json_t* data)
                   ? static_cast<Advance>(mode)
                   : Advance::SkipAssigned;
     display = Display::fromJson(json_object_get(data, "display"));
+    osd = Osd::fromJson(json_object_get(data, "osd"));
     saved.input = savedPort(json_object_get(data, "input"));
     saved.output = savedPort(json_object_get(data, "output"));
     std::array<uint64_t, kBanks> seen{};
@@ -417,11 +419,7 @@ bool receivesSwitchCc(const mft::TwisterControl& control)
 }
 
 bool ordinarySwitchCc(const mft::TwisterControl& control)
-{
-    const auto action = control.switchAction;
-    return action == SwitchAction::CcHold || action == SwitchAction::CcToggle ||
-           action == SwitchAction::Reset || action == SwitchAction::InvertedReset;
-}
+{ return control.isMomentaryCc() || control.switchAction == SwitchAction::CcToggle; }
 
 bool sendsSwitchCc(const mft::TwisterControl& control, bool suppressShift)
 { return ordinarySwitchCc(control) || (!suppressShift && control.isShiftSwitch()); }
@@ -554,16 +552,16 @@ Mft::State Mft::routeState(const mft::TwisterControl& knob,
     const bool safeChannel = address.channel != layout.systemChannel &&
                              !(sequencer && (cc == 14 || cc == 15 || (cc >= 20 && cc <= 27) ||
                                              (cc >= 102 && cc <= 117)));
+    const bool selector =
+        knob.press.channel == layout.systemChannel && knob.press.number < layout.bankCount;
     if (press) {
         if (knob.isShiftSwitch()) return State::Shift;
-        if ((action != SwitchAction::CcHold && action != SwitchAction::CcToggle) ||
-            knob.encoderType == mft::kSwitchVelocity)
+        if (!ordinarySwitchCc(knob) || knob.encoderType == mft::kSwitchVelocity)
             return State::UnsupportedPress;
     }
     else {
         if (knob.encoderType != mft::kAbsoluteCc) return State::Unsupported;
-        if (!safeChannel || action == SwitchAction::Reset || action == SwitchAction::InvertedReset)
-            return State::Ambiguous;
+        if (!safeChannel || (selector && knob.isResetSwitch())) return State::Ambiguous;
     }
 
     if (press || shifted) {
@@ -573,7 +571,7 @@ Mft::State Mft::routeState(const mft::TwisterControl& knob,
             return State::Ambiguous;
     }
     if (press && address.channel == layout.systemChannel) {
-        if (address.number < layout.bankCount) return State::BankSelector;
+        if (selector) return State::BankSelector;
         if (action == SwitchAction::CcToggle && cc >= 64 && cc <= 101) return State::Ambiguous;
         if (address.number >= 8 && address.number < 8 + 6 * layout.bankCount)
             return State::Ambiguous;
@@ -636,6 +634,7 @@ void Mft::routeBank(bool entered)
                 route.state = State::Changed;
             route.revision = binding.revision;
             route.feedbackValue.reset();
+            route.played = 0;
             if (binding.targetBank >= 0 && route.state == State::Toggle) {
                 route.feedbackValue = binding.targetBank == bank ? 127 : 0;
                 ++route.update;
@@ -658,34 +657,32 @@ void Mft::routeBank(bool entered)
     refresh_ &= active_;
 }
 
-void Mft::writePress(int index, uint8_t value)
+bool Mft::writePress(int index, uint8_t value)
 {
     const auto bit = 1ULL << index;
     const bool down = value == 127;
     auto& route = playing_.routes[index];
     const bool toggle = isToggle(route.state);
     const auto& slot = slots_[playing_.bank][index];
-    if (!toggle && down == bool(held_ & bit)) return;
+    if (!toggle && down == bool(held_ & bit)) return false;
     const auto binding = slot.binding.load();
-    if (binding.revision != route.revision || session_.load() != playing_.session) return;
+    if (binding.revision != route.revision || session_.load() != playing_.session) return false;
     if (!toggle) held_ ^= bit;
     if (binding.targetBank >= 0) {
-        if (!slot.assignment.target()) return;
-        const bool pick =
-            down && binding.targetBank < playing_.bankCount && binding.targetBank != playing_.bank;
-        const bool correct = route.feedbackValue && *route.feedbackValue != value;
-        if (pick) playing_.bankPress = binding.targetBank;
-        if (correct) ++route.update;
-        if (pick || correct) reports_.publish(playing_);
-        return;
+        if (!slot.assignment.target()) return false;
+        if (down && binding.targetBank < playing_.bankCount && binding.targetBank != playing_.bank)
+            playing_.bankPress = binding.targetBank;
+        if (route.feedbackValue && *route.feedbackValue != value) ++route.update;
+        return true;
     }
 
     const float endpoint = down ? 1.F : 0.F;
     if (toggle) {
         refresh_ |= active_ & bit;
-        if (slot.assignment.read() == endpoint) return;
+        if (slot.assignment.read() == endpoint) return true;
     }
     slot.assignment.write(endpoint);
+    return true;
 }
 
 bool Mft::activate(int bank, bool physical, uint8_t value)

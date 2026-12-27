@@ -7,11 +7,14 @@
 #include "MftFeedback.hpp"
 #include "TwisterConfig.hpp"
 
+#include <cmath>
 #include <string_view>
 #include <vector>
 
 namespace mft {
 
+struct Cell;
+struct OsdView;
 struct Panel;
 
 constexpr std::string_view learnError(MftAssignment::Result result)
@@ -171,6 +174,8 @@ class Mft : public Main<Mft> {
         static constexpr int kMaxDecimals = 3;
         bool showSecondary() const
         { return secondaryLabels || secondaryValues; }
+        bool showGlyphKey() const
+        { return showSecondary() && secondaryGlyphs; }
         json_t* lengthsJson() const;
         json_t* toJson() const;
         static Display fromJson(const json_t* options);
@@ -178,6 +183,16 @@ class Mft : public Main<Mft> {
     };
     static Display defaultDisplay;
     Display display = defaultDisplay;
+    struct Osd {
+        enum class Mode { Off, Row, Pinned, Timed };
+        static constexpr std::array kTimeouts{.8, 1.6, 3.};
+        Mode mode = Mode::Off;
+        float size = 1.F;
+        rack::math::Vec place{1.F, 0.F};
+        double timeout = kTimeouts[1];
+        json_t* toJson() const;
+        static Osd fromJson(const json_t* options);
+    } osd;
     struct Network {
         std::string ip = "127.0.0.1";
         std::string port;
@@ -187,6 +202,9 @@ class Mft : public Main<Mft> {
     int nextPosition(int position, Gesture gesture) const;
     void service(double now = rack::system::getTime());
     static const char* statusText(State state);
+    mft::Cell displayCell(int position, unsigned revealed = 0) const;
+    unsigned played(int position, double now) const;
+    mft::OsdView osdView(double now, bool held = false) const;
     std::string displayFrame() const;
     void selectPort(rack::midi::Port& port, mft::SavedPort selection);
     bool selectBank(int bank);
@@ -306,6 +324,7 @@ class Mft : public Main<Mft> {
         State hardware{};
         State state{};
         std::optional<uint8_t> feedbackValue;
+        uint16_t played{};
         unsigned revision{};
         unsigned update{};
     };
@@ -357,6 +376,7 @@ class Mft : public Main<Mft> {
     void restoreMappings();
     void unassign(int index, int bank);
     void takeReport();
+    void watchPlayed(double now);
     void receiveConfig(const Packet& reply);
     void adoptLayout();
     State routeState(const mft::TwisterControl& knob,
@@ -376,8 +396,17 @@ class Mft : public Main<Mft> {
     unsigned turnSources(mft::TwisterAddress address) const;
     void play(const ProcessArgs& args, unsigned session, int count, Motion motion);
     MftAssignment::Result assign(const SavedMapping& map, bool takeOver = false);
-    void writePress(int index, uint8_t value);
+    bool writePress(int index, uint8_t value);
     bool activate(int bank, bool physical, uint8_t value = 127);
+
+    struct Seen {
+        unsigned revision{};
+        uint16_t played{};
+        double until = -INFINITY;
+    };
+    std::array<Seen, kSlots> seen_{};
+    uint64_t seenVisit_{};
+    double serviced_ = -INFINITY;
 
     bool pendingReport_{};
     struct Sent {

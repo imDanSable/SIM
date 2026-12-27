@@ -90,15 +90,7 @@ void scampGroups(const Params& p, Tree& tree)
     if (p.bars > 1) { tree.give(0, p.bars, Role::Bar); }
     const int end = tree.nodeCount;
     for (int bar = end - p.bars; bar < end; ++bar) {
-        if (p.grouping.pulses() > 0) {
-            tree.scampBar(bar, p.grouping);
-            continue;
-        }
-        tree.give(bar, p.beats * p.rate, Role::Group);
-        for (int i = tree.nodes[bar].firstChild; i < tree.nodeCount; ++i) {
-            tree.pulseGroups[tree.pulseGroupCount++] = static_cast<std::uint16_t>(i);
-            tree.nodes[i].childCount = 1;
-        }
+        tree.scampBar(bar, p.grouping);
     }
 }
 
@@ -106,7 +98,7 @@ void build(const Params& p, Scratch& s)
 {
     Tree& tree = s.tree;
     tree.clear();
-    if (p.groupingMode == GroupingMode::Scamp) { scampGroups(p, tree); }
+    if (p.playsScamp()) { scampGroups(p, tree); }
     else {
         barlowGroups(p, tree);
     }
@@ -455,23 +447,24 @@ void compose(const Params& p, Scratch& s, Pattern& out)
     const int n = tree.leafCount;
     swingStarts(p, s, out);
 
-    double longestSlot = 1.0 / (static_cast<double>(p.bars * p.beats) * p.rate);
-    for (int c = 0; c < pulseGroups; ++c) {
-        longestSlot = std::max(longestSlot, tree.span[tree.pulseGroups[c]] / 2.0);
-    }
+    float longestSlot = 0.0F;
     out.count = n;
     out.on.reset();
     for (int j = 0; j < n; ++j) {
         const float next = j + 1 < n ? out.start[j + 1] : 1.0F;
         const float length = next - out.start[j];
+        longestSlot = std::max(longestSlot, length);
         const float r = s.velocityShare[j];
         const float target = 10.0F * (p.velocityDepth >= 0.0F ? r : 1.0F - r);
         out.velocity[j] = p.baseVelocity + std::fabs(p.velocityDepth) * (target - p.baseVelocity);
         const float share = gateShare(p.duration * byRank(p.durationSpread, s.durationShare[j]));
-        out.duration[j] = std::min(10.0F, 10.0F * share * length / static_cast<float>(longestSlot));
-        out.end[j] = out.start[j] + share * length;
+        out.duration[j] = share * length;
+        out.end[j] = out.start[j] + out.duration[j];
         out.playProbability[j] = byRank(p.skip, norm(s.rank[j], n));
         out.on[j] = s.selected[j];
+    }
+    for (int j = 0; j < n; ++j) {
+        out.duration[j] *= 10.0F / longestSlot;
     }
 }
 

@@ -83,8 +83,7 @@ struct DisplayFrame {
 
         [[nodiscard]] int treePoints() const
         {
-            const bool wholeBar =
-                params.grouping.pulses() > 0 && tree.pulseGroupCount == params.bars;
+            const bool wholeBar = params.playsScamp() && tree.pulseGroupCount == params.bars;
             return tree.nodeCount + (wholeBar ? params.bars : 0);
         }
 
@@ -123,7 +122,7 @@ struct DisplayFrame {
     [[nodiscard]] int barPulses() const
     { return drawn().params.beats * drawn().params.rate; }
     [[nodiscard]] bool groupingEditable() const
-    { return shown && drawn().params.groupingMode == GroupingMode::Scamp; }
+    { return shown && drawn().params.scampSelected(); }
     [[nodiscard]] Groover::TimeSignature scoreSignature(Groover::ClockNote note) const
     {
         const Params& p = drawn().params;

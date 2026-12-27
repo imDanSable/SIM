@@ -25,8 +25,7 @@ void Mft::enterCvBank()
     if (cv_->bank >= 0) {
         const auto& controls = config_.layout()->controls[cv_->bank];
         for (int i = 0; i < kPositions; ++i) {
-            if (controls[i].switchAction == mft::SwitchAction::CcHold &&
-                cv_->volts[cv_->bank][kTurns + i] != 0.F) {
+            if (controls[i].isMomentaryCc() && cv_->volts[cv_->bank][kTurns + i] != 0.F) {
                 setCv(kTurns + i, 0);
             }
         }

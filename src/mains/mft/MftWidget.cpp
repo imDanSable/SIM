@@ -1,4 +1,5 @@
 #include "DisplayServer.hpp"
+#include "MftOsdWidget.hpp"
 #include "MftPanel.hpp"
 #include "TwisterColors.hpp"
 
@@ -737,6 +738,36 @@ ParamQuantity* mappedParameter(const Mft::Status& status)
                : nullptr;
 }
 
+constexpr std::array kOverlayModes{"Off", "Active row", "Pinned grid", "Timed grid"};
+
+void overlayMenu(ui::Menu* menu, Mft::Osd& osd)
+{
+    for (size_t i = 0; i < kOverlayModes.size(); ++i) {
+        const auto mode = static_cast<Mft::Osd::Mode>(i);
+        menu->addChild(createCheckMenuItem(
+            kOverlayModes[i], "", [&osd, mode] { return osd.mode == mode; },
+            [&osd, mode] { osd.mode = mode; }));
+    }
+    menu->addChild(new MenuSeparator);
+    const auto percent = [](float size) { return string::f("%.0f%%", size * 100.F); };
+    menu->addChild(createSubmenuItem("Size", percent(osd.size), [&osd, percent](ui::Menu* sizes) {
+        for (float size : {mft::OsdLayout::kMinSize, .8F, 1.F, 1.25F, 1.5F, 2.F})
+            sizes->addChild(createCheckMenuItem(
+                percent(size), "", [&osd, size] { return osd.size == size; },
+                [&osd, size] { osd.size = size; }));
+    }));
+    std::vector<std::string> timeouts;
+    for (double seconds : Mft::Osd::kTimeouts)
+        timeouts.push_back(string::f("%g s", seconds));
+    menu->addChild(createIndexSubmenuItem(
+        "Timeout", timeouts,
+        [&osd] {
+            return std::find(osd.kTimeouts.begin(), osd.kTimeouts.end(), osd.timeout) -
+                   osd.kTimeouts.begin();
+        },
+        [&osd](size_t index) { osd.timeout = osd.kTimeouts[index]; }));
+}
+
 struct MftWidget : ThemedModuleWidget {
     explicit MftWidget(Mft* module) : ThemedModuleWidget("MFT")
     {
@@ -859,6 +890,9 @@ struct MftWidget : ThemedModuleWidget {
             options->addChild(
                 createMenuItem("Load defaults", "", [m] { m->display = Mft::defaultDisplay; }));
             options->addChild(new MenuSeparator);
+            options->addChild(
+                createSubmenuItem("Rack display", kOverlayModes[static_cast<size_t>(m->osd.mode)],
+                                  [m](ui::Menu* menu) { overlayMenu(menu, m->osd); }));
             options->addChild(createSubmenuItem(
                 "Network",
                 !m->network.enabled                                   ? "Off"
@@ -903,6 +937,12 @@ struct MftWidget : ThemedModuleWidget {
         output_->label = out ? string::ellipsize(out->getName(), kPortChars) : "Select output";
         if (learn_->layer && !selectedStatus().canLearn(learn_->bankVisit))
             APP->event->setSelectedWidget(nullptr);
+
+        if (m->osd.mode == Mft::Osd::Mode::Off)
+            osd_.reset();
+        else if (!osd_)
+            APP->scene->rackScroll->addChild((osd_ = std::make_unique<MftOsdWidget>(*m)).get());
+        if (osd_) osd_->view = m->osdView(now, osd_->isHeld());
     }
 
     void draw(const DrawArgs& args) override
@@ -1111,6 +1151,7 @@ struct MftWidget : ThemedModuleWidget {
 
     mft::Panel panel_;
     mft::DisplayServer server_;
+    std::unique_ptr<MftOsdWidget> osd_;
     const std::string page_ = asset::plugin(pluginInstance, "res/mft/index.html");
     MftLearnWidget* learn_;
     MftPortWidget* input_;

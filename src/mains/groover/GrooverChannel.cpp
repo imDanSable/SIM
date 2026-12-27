@@ -14,6 +14,6 @@ GrooverChannel::GrooverChannel() : Satellite(kNodeIdentity)
     configOutput<HelpfulPortInfo>(OUTPUT_VELOCITY, "Channel velocity")->description =
         "Velocity CV of the channel\n0–10 V";
     configOutput<HelpfulPortInfo>(OUTPUT_DURATION, "Channel duration")->description =
-        "Gate duration CV of the channel\n10 V for the longest slot the meter allows";
+        "Gate duration CV of the channel\n10 V for the longest slot in the pattern";
     configOutput<HelpfulPortInfo>(OUTPUT_GATE, "Channel")->description = "Gates of the channel";
 }

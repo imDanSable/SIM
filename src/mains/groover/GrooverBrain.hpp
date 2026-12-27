@@ -80,12 +80,14 @@ struct Params {
                !splitPairs[static_cast<std::size_t>(beat)];
     }
 
+    [[nodiscard]] bool scampSelected() const noexcept
+    { return groupingMode == GroupingMode::Scamp; }
+
+    [[nodiscard]] bool playsScamp() const noexcept
+    { return grouping.pulses() > 0; }
+
     void fitGrouping(const ScampBar& entered)
-    {
-        grouping = groupingMode == GroupingMode::Scamp && entered.pulses() == beats * rate
-                       ? entered
-                       : ScampBar{};
-    }
+    { grouping = scampSelected() && entered.pulses() == beats * rate ? entered : ScampBar{}; }
 
     bool operator==(const Params&) const = default;
 };
